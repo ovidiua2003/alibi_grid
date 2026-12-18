@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alibi Grid</title>
+<meta name="claude:search" content="Alibi Grid is an endless whodunit logic puzzle app: place every suspect and the victim on a furnished floor plan so each row and column holds one person, following each suspect's clue. Cases are procedurally generated with a guaranteed unique answer, shared by short case codes, and tracked in a stats page with ranks, badges and records. Crimson case-file look with a splash screen, main menu and thumb-friendly game controls.">
+<meta name="theme-color" content="#6f121a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Alibi Grid">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Courier+Prime:wght@400;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#8c1a23,#230b0e);--band:light-dark(#6f121a,#170608);--paper:light-dark(#ffffff,#1c1416);--ink:light-dark(#1d1416,#f2e9e7);--soft:light-dark(#6b5a5c,#b9a8a8);--line:light-dark(#e6dcdc,#3a2a2d);--tint:light-dark(#f4eeee,#271c1e);--tape:#ffd21f;--wall:light-dark(#2a1a1c,#0b0506);--bad:#d3202f;--ok:light-dark(#2f7d4f,#6ccf93);
+--f0:light-dark(#f3e3c3,#4a3d2c);--f1:light-dark(#d9e7d3,#2f4030);--f2:light-dark(#d6e2ef,#2b3646);--f3:light-dark(#efd9d6,#4a2f2d);--f4:light-dark(#e4dcf0,#3a3148);--f5:light-dark(#f1ecd0,#46422c);--f6:light-dark(#d4ebe6,#294541);--f7:light-dark(#ecdfcf,#463829);--f8:light-dark(#dfe3f3,#30354c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+h1,h2,h3{font-family:"Alfa Slab One",serif;font-weight:400;line-height:1.1}
+.view{display:none;min-height:100dvh;flex-direction:column}.view.on{display:flex}
+.m-only{}.d-only{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+/* ---------- splash ---------- */
+#splash{position:fixed;inset:0;z-index:50;background:var(--band);color:#fff;display:grid;place-items:center;text-align:center;padding:24px;transition:opacity .35s,visibility 0s .35s;cursor:pointer}
+#splash.gone{opacity:0;visibility:hidden}
+#splash .mark{width:min(46vw,200px);animation:drop .7s cubic-bezier(.2,1.3,.4,1) both}
+#splash h1{font-size:clamp(40px,12vw,64px);margin:18px 0 6px;animation:rise .6s .25s both}
+#splash p{margin:0;opacity:.85;animation:rise .6s .4s both}
+#splash .tape{position:absolute;left:-10%;right:-10%;bottom:16%;background:var(--tape);color:#1d1416;font:400 18px "Alfa Slab One",serif;letter-spacing:3px;padding:10px 0;white-space:nowrap;overflow:hidden;transform:rotate(-4deg);animation:slide .7s .5s both}
+@keyframes drop{from{transform:scale(.4) rotate(-12deg);opacity:0}}@keyframes rise{from{transform:translateY(14px);opacity:0}}@keyframes slide{from{transform:rotate(-4deg) translateX(-110%)}}
+</style>
+<div id="splash" aria-label="Alibi Grid. Tap to start." role="button" tabindex="0">
+ <div>
+  <svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="14" fill="#fff"/><path d="M43 10v100M77 10v100M10 43h100M10 77h100" stroke="#2a1a1c" stroke-width="4"/><rect x="10" y="10" width="100" height="100" rx="14" fill="none" stroke="#2a1a1c" stroke-width="6"/><circle cx="26.5" cy="60" r="11" fill="#111"/><circle cx="60" cy="26.5" r="11" fill="#c2410c"/><circle cx="93.5" cy="93.5" r="11" fill="#1d6fb8"/><circle cx="82" cy="40" r="17" fill="none" stroke="#ffd21f" stroke-width="7"/><path d="M94 52l14 14" stroke="#ffd21f" stroke-width="9" stroke-linecap="round"/></svg>
+  <h1>Alibi Grid</h1>
+  <p>Endless whodunits. One answer each.</p>
+ </div>
+ <div class="tape">CRIME SCENE · DO NOT CROSS · CRIME SCENE · DO NOT CROSS · CRIME SCENE</div>
+</div>
+
+<style>
+/* ---------- shared top bar ---------- */
+.top{flex:none;background:var(--band);color:#fff;border-bottom:6px solid var(--tape);padding:calc(4px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 4px calc(10px + env(safe-area-inset-left));min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top h1{font-size:22px;margin:0;text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:2px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap}
+.pill:active{background:rgba(255,255,255,.12)}
+.ghostspace{min-width:88px}
+/* ---------- home ---------- */
+#v-home{background:var(--paper)}
+.hero{background:var(--band);color:#fff;text-align:center;padding:calc(28px + env(safe-area-inset-top)) 20px 30px;border-bottom:8px solid var(--tape);position:relative}
+.hero svg{width:92px}
+.hero h1{font-size:clamp(40px,12vw,58px);margin:10px 0 4px}
+.hero p{margin:0 auto;max-width:30ch;opacity:.88}
+.rank{display:inline-flex;gap:8px;align-items:center;margin-top:14px;background:rgba(255,255,255,.12);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600}
+.rank b{color:var(--tape)}
+.menu{width:100%;max-width:560px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.cont{min-height:72px;border-radius:14px;border:0;background:var(--bg);color:#fff;cursor:pointer;text-align:left;padding:12px 18px;display:grid;gap:2px}
+.cont b{font:400 20px "Alfa Slab One",serif}
+.cont small{font-size:14px;opacity:.85}
+.lbl{font-size:14px;font-weight:600;color:var(--soft);margin:8px 2px 0}
+.diffgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.diffgrid button{min-height:76px;border-radius:14px;border:2px solid var(--line);background:var(--paper);cursor:pointer;text-align:left;padding:10px 14px;display:grid;align-content:center;gap:2px}
+.diffgrid button b{font:400 19px "Alfa Slab One",serif}
+.diffgrid button small{font-size:13px;color:var(--soft)}
+.diffgrid button:active{border-color:var(--ink)}
+.mrow{min-height:54px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;text-align:left;padding:0 16px;display:flex;justify-content:space-between;align-items:center}
+.mrow::after{content:"›";font-size:24px;color:var(--soft);line-height:1}
+.mrow.inst{background:var(--tape);color:#1d1416;border-color:var(--tape)}
+.note{font-size:14px;color:var(--soft);text-align:center;margin:6px 0 0}
+</style>
+<div class="view" id="v-home">
+ <div class="hero">
+  <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="10" y="10" width="100" height="100" rx="14" fill="#fff"/><path d="M43 10v100M77 10v100M10 43h100M10 77h100" stroke="#2a1a1c" stroke-width="4"/><rect x="10" y="10" width="100" height="100" rx="14" fill="none" stroke="#2a1a1c" stroke-width="6"/><circle cx="26.5" cy="60" r="11" fill="#111"/><circle cx="60" cy="26.5" r="11" fill="#c2410c"/><circle cx="93.5" cy="93.5" r="11" fill="#1d6fb8"/><circle cx="82" cy="40" r="17" fill="none" stroke="#ffd21f" stroke-width="7"/><path d="M94 52l14 14" stroke="#ffd21f" stroke-width="9" stroke-linecap="round"/></svg>
+  <h1>Alibi Grid</h1>
+  <p>Someone was alone with the victim. Place every suspect and find out who.</p>
+  <div class="rank" id="hRank"></div>
+ </div>
+ <div class="menu">
+  <button class="cont" id="hCont" data-act="continue" hidden><b>Continue case</b><small id="hContSub"></small></button>
+  <div class="lbl">New case</div>
+  <div class="diffgrid" id="hDiffs"></div>
+  <button class="mrow" data-act="code">Enter a case code</button>
+  <button class="mrow" data-act="go" data-v="stats">Stats and badges</button>
+  <button class="mrow" data-act="go" data-v="rules">How to play</button>
+  <button class="mrow" data-act="go" data-v="credits">Credits</button>
+  <button class="mrow inst" id="hInstall" data-act="install" hidden>Install Alibi Grid</button>
+  <p class="note" id="iosHint" hidden>To install on iPhone or iPad: tap Share, then “Add to Home Screen”.</p>
+ </div>
+</div>
+
+<style>
+/* ---------- game (phone first) ---------- */
+#v-game{height:100dvh;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#v-game main{flex:1;min-height:0;display:flex;flex-direction:column}
+.play{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper)}
+.casehead{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 12px 2px}
+.casehead h2{font-size:19px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.casehead span{color:var(--soft);font-size:13px;white-space:nowrap}
+.cur{flex:none;margin:4px 8px 0;padding:8px 12px;border-radius:10px;background:var(--tint);font:14px/1.4 "Courier Prime",monospace;min-height:3.7em;max-height:8em;overflow:auto}
+.cur b{font-family:"Work Sans",sans-serif}
+.stage{flex:1;min-height:0;position:relative;margin:4px 0}
+#board{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#board:focus-visible{outline:3px solid var(--tape);outline-offset:-3px}
+#board .cell{cursor:pointer}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));margin:auto;max-width:440px;padding:10px 14px;border-radius:12px;background:var(--wall);color:#fff;font-size:14px;line-height:1.35;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+body[data-view=game] .toast{bottom:calc(128px + env(safe-area-inset-bottom))}
+.toast.show{opacity:1;transform:none}
+.tray{flex:none;display:flex;gap:4px;padding:4px 8px}
+.tray button{flex:1 1 0;max-width:56px;height:46px;border-radius:12px;border:3px solid transparent;color:#fff;font:400 19px "Alfa Slab One",serif;cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25);transition:transform .12s,opacity .12s}
+.tray button.placed{opacity:.38}
+.tray button.sel{border-color:var(--ink);transform:translateY(-3px);opacity:1}
+.dock{flex:none;display:flex;gap:6px;padding:6px 8px 8px;border-top:1.5px solid var(--line)}
+.dock button{flex:1 1 0;min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;font-size:14px;line-height:1.15;padding:0 4px}
+.dock button:active{transform:scale(.97)}
+.dock button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+/* case file */
+.rule{background:var(--tape);color:#1d1416;border-radius:10px;padding:10px 14px;margin:6px 0 12px;font-weight:500}
+.sus{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.sus li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border-radius:10px;border:2px solid transparent;cursor:pointer;min-height:56px}
+.sus li:active{background:var(--tint)}
+.sus li.sel{border-color:var(--ink);background:var(--tint)}
+.sus li.placed .nm{opacity:.55}
+.badge{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:400 18px "Alfa Slab One",serif;color:#fff;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.nm{font-weight:600}
+.clue{font:15px/1.45 "Courier Prime",monospace}
+.clue .f.bad{color:var(--bad);text-decoration:line-through}
+.clue .f.good{color:var(--ok)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--soft);margin:14px 0 6px;padding-top:12px;border-top:1.5px solid var(--line)}
+.key b{color:var(--ink);font-weight:600;width:100%}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key svg{width:26px;height:26px}
+.timer{font-size:14px;color:var(--soft);padding-top:10px;border-top:1.5px solid var(--line);display:flex;justify-content:space-between}
+.timer b{color:var(--ink)}
+</style>
+<div class="view" id="v-game">
+<header class="top">
+ <button class="pill" data-act="quit" aria-label="Quit to main menu">‹ Menu</button>
+ <h1>Alibi Grid</h1>
+ <button class="pill" data-act="share">Share</button>
+</header>
+<main>
+<section class="play">
+ <div class="casehead"><h2 id="place">…</h2><span id="caseno"></span></div>
+ <div class="cur" id="cur" aria-live="polite"></div>
+ <div class="stage">
+  <svg id="board" viewBox="0 0 100 100" tabindex="0" role="group" aria-label="Crime scene floor plan. Arrow keys move, Enter places the selected suspect, X marks a square."></svg>
+  </div>
+ <div class="tray" id="tray" role="group" aria-label="Suspects"></div>
+ <div class="dock">
+  <button data-act="mark" aria-pressed="false" title="Mark mode (M). Long-press a square to mark it too.">✕ Mark</button>
+  <button data-act="undo" title="Undo (Z)">↶ Undo</button>
+  <button data-act="hint">Hint</button>
+  <button data-act="clues" class="m-only">Clues</button>
+  <button data-act="opts-sheet">Options</button>
+ </div>
+</section>
+<aside class="sheet" id="file" role="dialog" aria-label="Case file">
+ <div class="grip"></div>
+ <div class="sheethead"><h3>Case file</h3><button class="x" data-act="close" aria-label="Close case file">✕</button></div>
+ <div class="rule" id="vrule"></div>
+ <ul class="sus" id="sus"></ul>
+ <div class="key" id="key"></div>
+ <div class="timer"><span>Time on this case <b id="sTime">0:00</b></span><span>Hints <b id="sHints">0</b></span></div>
+</aside>
+</main>
+</div>
+
+<style>
+/* ---------- content pages: stats, rules, credits ---------- */
+.page{flex:1;width:100%;max-width:760px;margin:0 auto;background:var(--paper);padding:18px 16px calc(32px + env(safe-area-inset-bottom))}
+.page h2{font-size:24px;margin:26px 0 10px}.page h2:first-child{margin-top:4px}
+.page p,.page li{max-width:65ch}
+.page ul{padding-left:20px}.page li{margin:4px 0}
+.rankcard{background:var(--band);color:#fff;border-radius:16px;padding:18px;display:grid;gap:8px}
+.rankcard h3{font-size:30px;margin:0}
+.rankcard small{opacity:.85}
+.bar{height:10px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}.bar i{display:block;height:100%;background:var(--tape);border-radius:99px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--tint);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font:400 26px/1.1 "Alfa Slab One",serif}
+.kpi span{font-size:14px;color:var(--soft)}
+.recs{display:grid;gap:8px}
+.rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--paper);text-align:left;cursor:pointer;width:100%}
+.rec b{font-weight:600}.rec small{color:var(--soft);font-size:14px;grid-column:1}.rec em{font:400 22px "Alfa Slab One",serif;font-style:normal;grid-row:1/span 2;grid-column:2}
+.rec.off{cursor:default}
+.dt{width:100%;border-collapse:collapse;font-size:15px}
+.dt th,.dt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.dt th{font-size:13px;color:var(--soft);font-weight:600}
+.dt td:not(:first-child),.dt th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.facts{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.facts li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0;max-width:none}
+.facts b{text-align:right}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.bdg{border-radius:12px;padding:12px;background:var(--tint);display:grid;gap:4px;align-content:start}
+.bdg svg{width:38px;height:38px}
+.bdg b{font-weight:600;line-height:1.25}.bdg span{font-size:13px;color:var(--soft);line-height:1.35}
+.bdg.locked{opacity:.5}.bdg.locked svg{filter:grayscale(1)}
+.hist{display:grid;gap:6px}
+.danger{margin-top:28px;min-height:48px;border-radius:12px;border:1.5px solid var(--bad);color:var(--bad);background:transparent;font-weight:600;padding:0 18px;cursor:pointer}
+.empty{color:var(--soft)}
+.step{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;margin:12px 0}
+.step i{width:34px;height:34px;border-radius:50%;background:var(--bg);color:#fff;display:grid;place-items:center;font:400 16px "Alfa Slab One",serif;font-style:normal}
+.gl{display:grid;gap:8px}
+.gl div{background:var(--tint);border-radius:10px;padding:10px 14px}
+.gl code{font:15px "Courier Prime",monospace;display:block;margin-bottom:2px}
+.kbd{font:14px "Courier Prime",monospace;background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.credit{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--line)}
+.credit small{color:var(--soft);font-size:14px}
+</style>
+<div class="view" id="v-stats">
+ <header class="top"><button class="pill" data-act="home">‹ Menu</button><h1>Stats</h1><span class="ghostspace"></span></header>
+ <div class="page" id="statsBody"></div>
+</div>
+
+<div class="view" id="v-rules">
+ <header class="top"><button class="pill" data-act="home">‹ Menu</button><h1>How to play</h1><span class="ghostspace"></span></header>
+ <div class="page">
+  <h2>The case</h2>
+  <div class="step"><i>1</i><div>A victim was found in the building. Every suspect and the victim were standing somewhere on the floor plan.</div></div>
+  <div class="step"><i>2</i><div><b>One person per row, one per column.</b> Each row and each column holds exactly one person, the victim included.</div></div>
+  <div class="step"><i>3</i><div><b>Furniture matters.</b> People can stand on empty floor or on things you can occupy, like chairs, sofas, beds, rugs, logs or tents. Solid things like tables, shelves, plants, water or stoves block a square. The case file lists which is which for each scene.</div></div>
+  <div class="step"><i>4</i><div><b>Every clue is true.</b> Each suspect has one or more clues about where they stood.</div></div>
+  <div class="step"><i>5</i><div><b>The murderer was alone with the victim.</b> The victim ended up in a room with exactly one other person. When the board is complete, that person is your killer.</div></div>
+  <p>Every case is generated fresh and checked by a solver, so there is always exactly one correct layout and you never need to guess.</p>
+
+  <h2>Reading clues</h2>
+  <div class="gl">
+   <div><code>was in the Kitchen</code>Their square is inside that room. Rooms are outlined by thick walls and labelled on the board.</div>
+   <div><code>was beside a plant</code>A plant is directly left, right, above or below them, inside the same room. Diagonals and walls don't count.</div>
+   <div><code>was sitting on a chair</code>They occupy a square holding that object. “Not on a chair” rules out every chair.</div>
+   <div><code>was one row north of Bruno</code>North is up, south is down, east is right, west is left. “Exactly 2 rows north” means two rows up, in any column.</div>
+   <div><code>was in row 3 · in column 5</code>Rows are numbered R1 to the bottom, columns C1 to the right, as printed around the board.</div>
+   <div><code>was alone in the room</code>Nobody else stood anywhere in their room.</div>
+   <div><code>was in the same room as Delia</code>They shared a room, possibly with others too.</div>
+  </div>
+
+  <h2>Controls</h2>
+  <ul>
+   <li><b>Pick a suspect</b> by tapping their badge under the board, or their entry in Clues.</li>
+   <li><b>Place them</b> by tapping a square. The next unplaced suspect is picked for you.</li>
+   <li><b>Pick someone up again</b> by tapping their token on the board.</li>
+   <li><b>Cross out a square</b> by long-pressing it, right-clicking it, or turning on Mark.</li>
+   <li><b>Options</b> has New case, difficulty, Possible squares (dots where the chosen suspect could still go), Shade taken lines, Clear and Share.</li>
+   <li><b>Clue colours:</b> a clue turns green when your placement fits it and red and struck through when it breaks it. Tokens sharing a row or column get a red ring.</li>
+   <li><b>Hint</b> sends a misplaced suspect back to your hand, or places one suspect correctly. Hints break your no-hint streak.</li>
+   <li><b>Keyboard:</b> letters pick suspects, arrow keys move around the board, <span class="kbd">Enter</span> places, <span class="kbd">X</span> marks, <span class="kbd">Z</span> undoes, <span class="kbd">M</span> toggles Mark, <span class="kbd">O</span> toggles possible squares.</li>
+   <li><b>Menu</b> at the top left takes you back to the main menu. Your case is saved and waits under Continue.</li>
+  </ul>
+
+  <h2>Sharing cases</h2>
+  <p>Every case has a short code such as <span class="kbd">M-48213</span>: the letter is the difficulty (E, M, H or X for Expert) and the number picks the case. Tap Share in a game to copy the code or a link. A friend who enters the code from the main menu gets exactly the same case.</p>
+
+  <h2>Tips</h2>
+  <ul>
+   <li>Start with clues that pin someone to a room, an object or a row. They cut the board down fastest.</li>
+   <li>Small rooms are powerful: a one-square room holds at most one person, so “alone” clues love them.</li>
+   <li>The victim's room ends with exactly two people. Rooms that must hold three or more can't be the crime scene.</li>
+   <li>When stuck, cross out squares. Marks are free and make the next step visible.</li>
+  </ul>
+ </div>
+</div>
+
+<div class="view" id="v-credits">
+ <header class="top"><button class="pill" data-act="home">‹ Menu</button><h1>Credits</h1><span class="ghostspace"></span></header>
+ <div class="page">
+  <h2>Alibi Grid</h2>
+  <p>An endless deduction game. Each case is generated on your device and checked by a solver so it has exactly one solution.</p>
+  <div class="credit"><b>Game idea and direction</b><small>You, the player who asked for it</small></div>
+  <div class="credit"><b>Design, code and puzzle generator</b><small>Built with Claude by Anthropic</small></div>
+  <div class="credit"><b>Furniture and scene art</b><small>Original vector drawings made for this game</small></div>
+  <div class="credit"><b>Inspiration</b><small>Grid-based murder deduction puzzles, such as Murdoku by Manuel Garand</small></div>
+  <div class="credit"><b>Typefaces</b><small>Alfa Slab One by JM Solé, Courier Prime by Alan Dague-Greene, Work Sans by Wei Huang. All under the SIL Open Font License, via Google Fonts.</small></div>
+  <h2>Privacy</h2>
+  <p>No accounts, no ads, no tracking. Your progress and stats are stored only in this browser on this device.</p>
+  <p class="empty" id="ver">Version 1.0</p>
+ </div>
+</div>
+
+<style>
+/* ---------- sheets ---------- */
+#scrim{position:fixed;inset:0;background:rgba(10,2,4,.55);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;z-index:15}
+#scrim.on{opacity:1;visibility:visible;transition:opacity .2s}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88dvh;overflow:auto;overscroll-behavior:contain;background:var(--paper);border-radius:20px 20px 0 0;padding:6px 16px calc(16px + env(safe-area-inset-bottom));z-index:20;transform:translateY(105%);visibility:hidden;transition:transform .25s ease-out,visibility 0s .25s;box-shadow:0 -10px 40px rgba(0,0,0,.4)}
+.sheet.open{transform:none;visibility:visible;transition:transform .25s ease-out}
+.grip{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 6px}
+.sheethead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;position:sticky;top:-6px;background:var(--paper);padding:2px 0;z-index:1}
+.sheethead h3{font-size:21px;margin:0}
+.x{min-width:44px;min-height:44px;border-radius:50%;border:0;background:var(--line);cursor:pointer;font-size:18px;line-height:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{min-height:48px;border-radius:12px;border:2px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--tape);border-color:var(--tape);color:#1d1416}
+.rows{display:grid;gap:8px;margin:12px 0}
+.rows button,.big{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;text-align:left;padding:0 16px;display:flex;justify-content:space-between;align-items:center;width:100%}
+.rows button[aria-pressed]::after{content:"Off";color:var(--soft);font-weight:500}
+.rows button[aria-pressed=true]::after{content:"On";color:var(--ok)}
+.big.main{background:var(--bg);color:#fff;border-color:transparent;justify-content:center;margin-top:12px}
+.sheet .lbl{margin:12px 2px 6px}
+.codebox{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--tint);border:2px dashed var(--line);border-radius:14px;padding:16px;margin:10px 0}
+.codebox span{font:400 34px/1 "Alfa Slab One",serif;letter-spacing:2px}
+.codeform{display:flex;gap:8px}
+.codeform input{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:var(--paper);padding:0 14px;font-size:18px;text-transform:uppercase}
+.codeform input::placeholder{text-transform:none;color:var(--soft)}
+.codeform button{min-height:52px;padding:0 20px;border-radius:12px;border:0;background:var(--bg);color:#fff;font-weight:600;cursor:pointer}
+.err{color:var(--bad);font-size:14px;min-height:21px;margin:6px 2px 0}
+.sheet p{margin:4px 0;color:var(--soft)}
+</style>
+<div class="sheet" id="menu" role="dialog" aria-label="Case options">
+ <div class="grip"></div>
+ <div class="sheethead"><h3>Case options</h3><button class="x" data-act="close" aria-label="Close">✕</button></div>
+ <button class="big main" data-act="new">New case, same difficulty</button>
+ <div class="lbl">Or start a new case at</div>
+ <div class="seg" role="group" aria-label="Difficulty">
+  <button data-act="diff" data-d="easy">Easy 6×6</button><button data-act="diff" data-d="medium">Medium 7×7</button><button data-act="diff" data-d="hard">Hard 8×8</button><button data-act="diff" data-d="expert">Expert 9×9</button>
+ </div>
+ <div class="rows">
+  <button data-act="opts" aria-pressed="false">Show possible squares</button>
+  <button data-act="shade" aria-pressed="true">Shade taken rows and columns</button>
+  <button data-act="clear">Clear board</button>
+  <button data-act="share">Share this case</button>
+  <button data-act="quit">Quit to main menu</button>
+ </div>
+</div>
+
+<div class="sheet" id="share" role="dialog" aria-label="Share this case">
+ <div class="grip"></div>
+ <div class="sheethead"><h3>Share this case</h3><button class="x" data-act="close" aria-label="Close">✕</button></div>
+ <p>Anyone who opens this code or link gets exactly this case.</p>
+ <div class="codebox"><span id="shCode">M-1</span></div>
+ <div class="rows">
+  <button data-act="copycode">Copy case code</button>
+  <button data-act="copylink">Copy link</button>
+  <button data-act="native" id="shNative" hidden>Share with…</button>
+ </div>
+ <div class="lbl">Got a code from someone?</div>
+ <form class="codeform" data-form="code"><input name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code or link, like H-20417" aria-label="Case code or link"><button>Open</button></form>
+ <div class="err" role="alert"></div>
+</div>
+
+<div class="sheet" id="code" role="dialog" aria-label="Enter a case code">
+ <div class="grip"></div>
+ <div class="sheethead"><h3>Enter a case code</h3><button class="x" data-act="close" aria-label="Close">✕</button></div>
+ <p>Paste a code like <b>M-48213</b> or a full case link.</p>
+ <form class="codeform" data-form="code" style="margin-top:12px"><input name="c" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code or link" aria-label="Case code or link"><button>Open</button></form>
+ <div class="err" role="alert"></div>
+</div>
+
+<div class="sheet" id="confirm" role="dialog" aria-label="Confirm">
+ <div class="grip"></div>
+ <div class="sheethead"><h3 id="cfT">Are you sure?</h3><button class="x" data-act="close" aria-label="Cancel">✕</button></div>
+ <p id="cfP"></p>
+ <button class="big main" id="cfYes">Yes</button>
+ <button class="big" data-act="close" style="margin-top:8px;justify-content:center">Cancel</button>
+</div>
+<div id="scrim" data-act="close"></div>
+<div class="toast" id="status" role="status" aria-live="polite"></div>
+
+<style>
+/* ---------- reveal ---------- */
+#reveal{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,2,4,.72);z-index:30;padding:16px}
+#reveal.on{display:grid}
+.rv{background:var(--paper);border-radius:16px;max-width:460px;width:100%;overflow:hidden;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+@keyframes slam{from{transform:rotate(-2deg) scale(2.2);opacity:0}}@keyframes pop{from{transform:scale(.9);opacity:0}}
+.on .rv{animation:pop .25s ease-out}.on .rv .tape{animation:slam .5s cubic-bezier(.2,1.3,.4,1) .1s backwards}
+.rv .tape{background:var(--tape);color:#1d1416;font:400 20px "Alfa Slab One",serif;padding:10px;transform:rotate(-2deg) scale(1.06);margin-top:18px;letter-spacing:2px;white-space:nowrap;overflow:hidden}
+.rv h2{font-size:clamp(30px,8vw,44px);margin:22px 20px 6px}
+.rv p{margin:0 24px 14px;color:var(--soft)}
+.rv .new{margin:0 20px 14px;background:var(--tint);border-radius:12px;padding:10px;font-weight:600}
+.rv .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:4px 16px 22px}
+.rv button{min-height:50px;padding:0 20px;border-radius:12px;border:0;background:var(--bg);color:#fff;font-weight:600;cursor:pointer}
+.rv button.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+</style>
+<div id="reveal" role="dialog" aria-modal="true" aria-labelledby="rvT"><div class="rv">
+ <div class="tape">CASE CLOSED · CASE CLOSED · CASE CLOSED</div>
+ <h2 id="rvT"></h2><p id="rvP"></p><div class="new" id="rvNew" hidden></div>
+ <div class="btns"><button id="rvNext">Next case</button><button class="ghost" id="rvShare">Share</button><button class="ghost" id="rvStay">See board</button><button class="ghost" id="rvMenu">Menu</button></div>
+</div></div>
+
+<style>
+/* ---------- desktop: same parts, more room ---------- */
+@media (min-width:900px){
+ .m-only{display:none!important}
+ .top{padding:12px 24px;min-height:68px;border-bottom-width:8px}
+ .top h1{font-size:30px}
+ #v-home{background:var(--bg)}
+ .hero{padding:46px 20px 40px}
+ .menu{background:var(--paper);border-radius:0 0 18px 18px;box-shadow:0 12px 30px rgba(0,0,0,.3);margin-bottom:40px}
+ #v-game{height:auto;min-height:100dvh}
+ #v-game main{flex:none;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:start;max-width:1240px;width:100%;margin:0 auto;padding:22px 16px 40px}
+ .play{border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:16px;flex:none}
+ .casehead{padding:2px 4px 8px}.casehead h2{font-size:26px}.casehead span{font-size:14px}
+ .cur{margin:0 4px 12px;font-size:15px;min-height:3.4em}
+ .stage{flex:none;aspect-ratio:1/1;margin:0}
+ .tray{padding:0 4px 10px;flex-wrap:wrap;gap:6px}.tray button{flex:none;width:44px;max-width:none;height:44px;border-radius:50%}
+ .tray button.sel{transform:scale(1.12)}
+ .dock{border:0;padding:10px 0 0}
+ .dock button{flex:none;min-height:44px;padding:0 18px;border-radius:10px;font-size:16px}
+ .dock button:hover,.mrow:hover,.diffgrid button:hover{border-color:var(--soft)}
+ #board .cell:hover{filter:brightness(1.07)}
+ .sheet#file{position:static;transform:none;visibility:visible;max-height:none;overflow:visible;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:18px 18px 12px}
+ .sheet#file .grip,.sheet#file .x{display:none}
+ .sheet#file .sheethead{position:static}
+ .sus li{min-height:0;padding:8px 10px}
+ .key svg{width:24px;height:24px}
+ .sheet:not(#file){left:50%;right:auto;bottom:auto;top:50%;width:min(480px,92vw);border-radius:18px;transform:translate(-50%,-44%);opacity:0;transition:transform .2s,opacity .2s,visibility 0s .2s}
+ .sheet:not(#file).open{transform:translate(-50%,-50%);opacity:1;transition:transform .2s,opacity .2s}
+ .sheet:not(#file) .grip{display:none}
+ .page{margin:24px auto 40px;border-radius:18px;padding:28px 32px 36px;box-shadow:0 12px 30px rgba(0,0,0,.3);flex:none}
+ .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body[data-view=game] .toast{bottom:28px}
+}
+</style>
+<script>
+// ===== Alibi Grid: procedural case generator =====
+const GEN = (() => {
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+function shuffle(r,a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function wpick(r,items,wf){let tot=0;const w=items.map(x=>{const v=Math.max(0,wf(x));tot+=v;return v});if(tot<=0)return pick(r,items);let x=r()*tot;for(let i=0;i<items.length;i++){x-=w[i];if(x<=0)return items[i]}return items[items.length-1]}
+
+// glyph keys are drawn by the UI; each theme gives them local names
+// Each room lists what it can plausibly contain: "Room|seats|blocked objects".
+// An item is "glyph" or "glyph=name"; the name is what clues say and must be unique per glyph within a scene.
+const THEME_SRC=[
+ {name:'Manor',place:'Blackwood Manor',rooms:[
+  'Kitchen|chair|table,stove,counter',
+  'Library|chair=armchair,sofa,rug|shelf=bookshelf,table=reading table',
+  'Parlor|chair=armchair,sofa,rug|table=coffee table,plant,piano!,fireplace!',
+  'Dining Room|chair|table=dining table,plant,wardrobe=sideboard!',
+  'Study|chair=armchair,rug|table=desk!,shelf=bookshelf,plant',
+  'Conservatory|bench=garden bench|plant,tree=potted tree,statue',
+  'Ballroom|chair|piano!,statue,plant',
+  'Billiard Room|chair=armchair,sofa|pool=billiard table!,shelf=bookshelf',
+  'Great Hall|rug,bench|statue,fireplace!,plant',
+  'Master Bedroom|bed!,chair=armchair,rug|wardrobe,plant',
+  'Gallery|bench|statue,easel',
+  'Wine Cellar|chair|barrel,crate=wine crate']},
+ {name:'Hotel',place:'The Grand Marlowe Hotel',rooms:[
+  'Lobby|sofa,chair=armchair,rug|counter=front desk!,plant,crate=luggage',
+  'Bar|chair=bar stool|counter=bar counter,table,plant',
+  'Pool|lounger|water=pool water,plant',
+  'Spa|lounger,rug=bath mat|tub=hot tub!,plant',
+  'Suite|bed!,sofa,rug|table,wardrobe,plant',
+  'Gym|bench=weight bench|treadmill,weights=weight rack',
+  'Restaurant|chair|table,plant',
+  'Kitchen|chair=bar stool|stove,counter=prep counter,crate=supply crate',
+  'Laundry|chair|washer=washing machine,crate=linen cart',
+  'Ballroom|chair|piano!,table,statue',
+  'Terrace|lounger,chair|table,plant',
+  'Concierge Desk|chair|counter=front desk!,crate=luggage,plant']},
+ {name:'Office',place:'Halloway & Finch Offices',rooms:[
+  'Reception|sofa,chair|counter=front desk!,plant',
+  'Break Room|chair,sofa|table,counter=kitchenette,plant',
+  'Boardroom|chair|table=conference table!,plant',
+  'Server Room|chair=stool|server=server rack,crate=cable box',
+  'Archive|chair=stool|shelf=filing cabinet,crate=archive box',
+  'Open Office|chair=office chair,rug|table=desk,plant',
+  'Corner Office|chair=office chair,sofa,rug|table=desk!,shelf=filing cabinet,plant',
+  'Copy Room||copier,crate=paper box,shelf=filing cabinet',
+  'Mail Room|chair=stool|crate=parcel stack,counter=sorting counter',
+  'Lounge|sofa,rug,bench|plant,table=coffee table',
+  'Lab|chair=stool|counter=lab bench,shelf=supply shelf',
+  'Records Room|chair=stool|shelf=filing cabinet,crate=archive box']},
+ {name:'Campsite',place:'Pinecrest Campground',rooms:[
+  'Lakeshore|rug=picnic blanket,log|water,rock',
+  'Campfire Circle|log,chair=camp chair|fire=campfire!,rock',
+  'Pine Forest|log|tree,plant=bush,rock',
+  'Cabin|bed=bunk bed,chair,rug|table,stove',
+  'Hiking Trail|log|tree,rock,plant=bush',
+  'Clearing|tent,rug=picnic blanket|plant=bush,rock',
+  'Dock|canoe|water,crate=supply crate',
+  'Tent Field|tent,rug=picnic blanket|tree,crate=supply crate',
+  'Meadow|rug=picnic blanket,bench=picnic bench|plant=bush,tree',
+  'Ranger Station|chair|table=desk,shelf=gear shelf',
+  'Creek|log|water,rock',
+  'Boathouse|canoe,bench|crate=supply crate,shelf=gear shelf']},
+];
+const THEMES=THEME_SRC.map(t=>({name:t.name,place:t.place,rooms:t.rooms.map(line=>{
+ const [n,s,b]=line.split('|');const items=str=>(str?str.split(','):[]).map(x=>{const one=x.endsWith('!');x=x.replace('!','');const [gl,nm]=x.split('=');return{g:gl,n:nm||gl,one}});
+ return{n,seats:items(s),blocks:items(b)}})}));
+const SEAT_VERB={chair:'sitting on',sofa:'sitting on',bench:'sitting on',lounger:'lying on',bed:'lying on',rug:'standing on',log:'sitting on',tent:'inside',canoe:'sitting in'};
+const NAMES={A:['Ada','Arthur','Agnes','Albert','Amara'],B:['Bruno','Beatrix','Basil','Bella'],C:['Clara','Cyril','Celeste','Conrad'],D:['Delia','Dorian','Daphne','Dexter'],E:['Edith','Edgar','Elsa','Ezra'],F:['Flora','Felix','Fern','Fitz'],G:['Greta','Gideon','Gemma','Gus'],H:['Hazel','Hugo','Hattie','Horace'],I:['Iris','Ivan','Ines','Igor'],V:['Victor','Vivian','Violet','Vince']};
+
+function art(o){return /^[aeiou]/i.test(o)?'an '+o:'a '+o}
+
+// ---- rooms: BSP split into rectangles, sometimes merge two into an L ----
+function makeRooms(r,N,K){
+ let rects=[{x:0,y:0,w:N,h:N}];
+ let guard=0;
+ while(rects.length<K&&guard++<500){
+  rects.sort((a,b)=>b.w*b.h-a.w*a.h);
+  const cand=rects.filter(q=>q.w*q.h>=6);
+  if(!cand.length)break;
+  const q=r()<0.75?cand[0]:pick(r,cand);
+  const vert=q.w>q.h?true:q.h>q.w?false:r()<0.5;
+  const L=vert?q.w:q.h; if(L<2)continue;
+  const cut=1+Math.floor(r()*(L-1));
+  const a=vert?{x:q.x,y:q.y,w:cut,h:q.h}:{x:q.x,y:q.y,w:q.w,h:cut};
+  const b=vert?{x:q.x+cut,y:q.y,w:q.w-cut,h:q.h}:{x:q.x,y:q.y+cut,w:q.w,h:q.h-cut};
+  if(a.w*a.h<3||b.w*b.h<3)continue;
+  rects.splice(rects.indexOf(q),1,a,b);
+ }
+ const roomOf=new Array(N*N);
+ rects.forEach((q,i)=>{for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)roomOf[y*N+x]=i});
+ // merge a couple of small neighbouring rooms for irregular shapes
+ let merges=r()<0.6?1:0;
+ for(let m=0;m<merges;m++){
+  const ids=[...new Set(roomOf)];const a=pick(r,ids);
+  const nb=new Set();
+  roomOf.forEach((v,i)=>{if(v!==a)return;const x=i%N,y=(i/N)|0;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N&&roomOf[Y*N+X]!==a)nb.add(roomOf[Y*N+X])})});
+  if(!nb.size)continue;const b=pick(r,[...nb]);
+  const size=roomOf.filter(v=>v===a||v===b).length; if(size>N*N/3)continue;
+  for(let i=0;i<roomOf.length;i++)if(roomOf[i]===b)roomOf[i]=a;
+ }
+ const ids=[...new Set(roomOf)];const remap={};ids.forEach((v,i)=>remap[v]=i);
+ return roomOf.map(v=>remap[v]);
+}
+
+// ---- facts ----
+function factText(f,pz){
+ const P=pz.people,ob=pz.theme;
+ switch(f.t){
+  case 'room':return 'was in the '+pz.roomNames[f.room];
+  case 'notroom':return 'was not in the '+pz.roomNames[f.room];
+  case 'on':return 'was '+(SEAT_VERB[pz.glyph[f.obj]]||'on')+' '+art(pz.label[f.obj]);
+  case 'noton':return 'was not '+(SEAT_VERB[pz.glyph[f.obj]]||'on')+' '+art(pz.label[f.obj]);
+  case 'beside':return 'was beside '+art(pz.label[f.obj]);
+  case 'row':return 'was in row '+(f.row+1);
+  case 'col':return 'was in column '+(f.col+1);
+  case 'alone':return 'was alone in the room';
+  case 'same':return 'was in the same room as '+P[f.q].name;
+  case 'dy':{const n=Math.abs(f.k);return 'was '+(n===1?'one row':'exactly '+n+' rows')+' '+(f.k<0?'north':'south')+' of '+P[f.q].name}
+  case 'dx':{const n=Math.abs(f.k);return 'was '+(n===1?'one column':'exactly '+n+' columns')+' '+(f.k>0?'east':'west')+' of '+P[f.q].name}
+ }
+}
+// unary test on a cell
+function unary(f,c,pz){
+ const N=pz.N;
+ switch(f.t){
+  case 'room':return pz.roomOf[c]===f.room;
+  case 'notroom':return pz.roomOf[c]!==f.room;
+  case 'on':return pz.obj[c]===f.obj;
+  case 'noton':return pz.obj[c]!==f.obj;
+  case 'beside':return pz.beside[f.obj].has(c);
+  case 'row':return ((c/N)|0)===f.row;
+  case 'col':return c%N===f.col;
+ }
+ return true;
+}
+const UNARY=new Set(['room','notroom','on','noton','beside','row','col']);
+function binary(f,cp,cq,pz){
+ const N=pz.N;
+ if(f.t==='same')return pz.roomOf[cp]===pz.roomOf[cq];
+ if(f.t==='dy')return ((cp/N)|0)-((cq/N)|0)===f.k;
+ if(f.t==='dx')return cp%N-cq%N===f.k;
+ return true;
+}
+function holds(f,assign,pz){
+ if(UNARY.has(f.t))return unary(f,assign[f.p],pz);
+ if(f.t==='alone'){const rm=pz.roomOf[assign[f.p]];return assign.filter(c=>pz.roomOf[c]===rm).length===1}
+ return binary(f,assign[f.p],assign[f.q],pz);
+}
+
+function allFacts(pz,s){
+ const N=pz.N,sol=pz.solution,c=sol[s],rm=pz.roomOf[c],x=c%N,y=(c/N)|0,out=[];
+ out.push({t:'room',p:s,room:rm});
+ const others=[...Array(pz.rooms).keys()].filter(i=>i!==rm);
+ if(others.length)out.push({t:'notroom',p:s,room:others[(s*7+c)%others.length]});
+ if(pz.obj[c]&&pz.seatKeys.includes(pz.obj[c]))out.push({t:'on',p:s,obj:pz.obj[c]});
+ pz.seatKeys.forEach(k=>{if(pz.obj[c]!==k&&pz.counts[k]>=2)out.push({t:'noton',p:s,obj:k})});
+ Object.keys(pz.beside).forEach(k=>{if(pz.beside[k].has(c))out.push({t:'beside',p:s,obj:k})});
+ out.push({t:'row',p:s,row:y});out.push({t:'col',p:s,col:x});
+ if(sol.filter(d=>pz.roomOf[d]===rm).length===1)out.push({t:'alone',p:s});
+ sol.forEach((d,q)=>{if(q===s)return;
+  if(pz.roomOf[d]===rm)out.push({t:'same',p:s,q});
+  const dy=y-((d/N)|0),dx=x-d%N;
+  if(Math.abs(dy)<=3)out.push({t:'dy',p:s,q,k:dy});
+  if(Math.abs(dx)<=3)out.push({t:'dx',p:s,q,k:dx});
+ });
+ return out;
+}
+const WEIGHTS={
+ easy:  {room:5,notroom:0.3,on:5,noton:0.5,beside:4,row:1.5,col:1.5,alone:3,same:1,dy:1,dx:1},
+ medium:{room:3,notroom:1,on:3,noton:1.5,beside:4,row:0.6,col:0.6,alone:3,same:2,dy:1.5,dx:1.5},
+ expert:{room:1,notroom:2,on:1.5,noton:2.5,beside:4,row:0.1,col:0.1,alone:3,same:3,dy:2.5,dx:2.5},
+ hard:  {room:1.5,notroom:2,on:2,noton:2.5,beside:4,row:0.2,col:0.2,alone:3,same:3,dy:2,dx:2},
+};
+
+// ---- solver: counts placements (up to limit) satisfying rules + clues ----
+function solve(pz,clues,limit){
+ const N=pz.N,M=pz.people.length,V=M-1;
+ const dom=[],bin=[],alone=new Array(M).fill(false);
+ for(let p=0;p<M;p++){
+  const fs=clues[p]||[];
+  dom.push(pz.free.filter(c=>fs.every(f=>!UNARY.has(f.t)||unary(f,c,pz))));
+  fs.forEach(f=>{if(f.t==='alone')alone[p]=true;else if(!UNARY.has(f.t))bin.push(f)});
+ }
+ const binOf=[...Array(M)].map(()=>[]);bin.forEach(f=>{binOf[f.p].push(f);binOf[f.q].push(f)});
+ const assign=new Array(M).fill(-1),rowU=new Array(N).fill(false),colU=new Array(N).fill(false),roomCnt=new Array(pz.rooms).fill(0);
+ const sols=[];let nodes=0;
+ function ok(p,c){
+  const rm=pz.roomOf[c];
+  if(alone[p]&&roomCnt[rm]>0)return false;
+  for(let q=0;q<M;q++)if(assign[q]>=0&&alone[q]&&pz.roomOf[assign[q]]===rm)return false;
+  if(p===V&&roomCnt[rm]>1)return false;
+  if(assign[V]>=0&&pz.roomOf[assign[V]]===rm&&roomCnt[rm]>=2)return false;
+  for(const f of binOf[p]){const o=f.p===p?f.q:f.p;if(assign[o]<0)continue;
+   if(!binary(f,f.p===p?c:assign[f.p],f.q===p?c:assign[f.q],pz))return false}
+  return true;
+ }
+ function rec(depth){
+  if(sols.length>=limit||nodes>2e6)return;
+  nodes++;
+  if(depth===M){if(roomCnt[pz.roomOf[assign[V]]]===2)sols.push(assign.slice());return}
+  // MRV
+  let best=-1,bc=null;
+  for(let p=0;p<M;p++){if(assign[p]>=0)continue;
+   const cs=[];for(const c of dom[p])if(!rowU[(c/N)|0]&&!colU[c%N]&&ok(p,c))cs.push(c);
+   if(!cs.length)return;
+   if(!bc||cs.length<bc.length){best=p;bc=cs;if(cs.length===1)break}}
+  for(const c of bc){const y=(c/N)|0,x=c%N,rm=pz.roomOf[c];
+   assign[best]=c;rowU[y]=colU[x]=true;roomCnt[rm]++;
+   rec(depth+1);
+   assign[best]=-1;rowU[y]=colU[x]=false;roomCnt[rm]--;
+   if(sols.length>=limit)return;}
+ }
+ rec(0);
+ return {sols,aborted:nodes>2e6};
+}
+
+const DIFF={easy:{N:6},medium:{N:7},hard:{N:8},expert:{N:9}};
+
+function build(seed,diff){
+ const r=rng(seed);const N=DIFF[diff].N;
+ for(let attempt=0;attempt<40;attempt++){
+  const theme=THEMES[Math.floor(r()*THEMES.length)];
+  const K=N-2+Math.floor(r()*2);
+  const roomOf=makeRooms(r,N,K);const rooms=Math.max(...roomOf)+1;
+  // solution: permutation
+  const perm=shuffle(r,[...Array(N).keys()]);
+  const cells=perm.map((x,y)=>y*N+x);
+  const cnt=new Array(rooms).fill(0);cells.forEach(c=>cnt[roomOf[c]]++);
+  const vcands=cells.filter(c=>cnt[roomOf[c]]===2);
+  if(!vcands.length)continue;
+  const vcell=pick(r,vcands);
+  const rest=shuffle(r,cells.filter(c=>c!==vcell));
+  const solution=[...rest,vcell];
+  // people
+  const letters='ABCDEFGHI'.slice(0,N-1).split('');
+  const people=letters.map(L=>({letter:L,name:pick(r,NAMES[L])})).concat([{letter:'V',name:pick(r,NAMES.V),victim:true}]);
+  // furniture
+  const roomDefs=shuffle(r,theme.rooms).slice(0,rooms);
+  const glyph={},seatSet=new Set(),blockSet=new Set();
+  roomDefs.forEach(d=>{d.seats.forEach(o=>{glyph[o.n]=o.g;seatSet.add(o.n)});d.blocks.forEach(o=>{glyph[o.n]=o.g;blockSet.add(o.n)})});
+  const seatKeys=[...seatSet],blockKeys=[...blockSet];
+  const solSet=new Set(solution);const obj=new Array(N*N).fill(null);
+  const pB={easy:0.42,medium:0.36,hard:0.3,expert:0.28}[diff];
+  const placedIn={};const avail=(d,list)=>list.filter(o=>!(o.one&&placedIn[roomOf.indexOf(roomDefs.indexOf(d))+'|'+o.n])).map(o=>o.n);
+  const put=(c,n)=>{obj[c]=n;placedIn[roomOf.indexOf(roomOf[c])+'|'+n]=1};
+  for(let c=0;c<N*N;c++){const d=roomDefs[roomOf[c]],S=avail(d,d.seats),B=avail(d,d.blocks);
+   if(solSet.has(c)){if(S.length&&r()<0.45)put(c,pick(r,S))}
+   else{const u=r();if(B.length&&u<pB)put(c,pick(r,B));else if(S.length&&u<pB+0.22)put(c,pick(r,S))}
+  }
+  const label={};Object.keys(glyph).forEach(k=>label[k]=k);
+  const pz={seed,diff,N,theme:theme.name,place:theme.place,roomOf,rooms,obj,people,solution,seatKeys,blockKeys,label,glyph};
+  pz.roomNames=roomDefs.map(d=>d.n);
+  pz.free=[...Array(N*N).keys()].filter(c=>!blockKeys.includes(obj[c]));
+  pz.counts={};obj.forEach(o=>{if(o)pz.counts[o]=(pz.counts[o]||0)+1});
+  pz.beside={};
+  [...seatKeys,...blockKeys].forEach(k=>{const s=new Set();
+   for(let c=0;c<N*N;c++){if(obj[c]!==k)continue;const x=c%N,y=(c/N)|0;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=N||Y>=N)return;const d=Y*N+X;if(roomOf[d]===roomOf[c])s.add(d)})}
+   if(s.size)pz.beside[k]=s});
+  const M=N,V=M-1;
+  const facts=[...Array(M-1).keys()].map(s=>allFacts(pz,s));
+  const W=WEIGHTS[diff];
+  const clues=facts.map(fs=>[wpick(r,fs,f=>W[f.t])]);clues.push([]);
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  let unique=false;
+  for(let it=0;it<80;it++){
+   const {sols,aborted}=solve(pz,clues,2);
+   if(aborted)break;
+   if(sols.length===1){unique=true;break}
+   const alt=sols.find(s=>!same(s,solution));
+   const diffS=[...Array(M-1).keys()].filter(s=>alt[s]!==solution[s]);
+   // prefer suspects with fewer clues
+   const s=wpick(r,diffS,s=>1/(clues[s].length**2));
+   const cand=facts[s].filter(f=>!holds(f,alt,pz)&&!clues[s].some(g=>same(g,f)));
+   clues[s].push(wpick(r,cand,f=>W[f.t]));
+  }
+  if(!unique)continue;
+  // minimise: drop redundant extra clues
+  const order=shuffle(r,clues.flatMap((fs,s)=>fs.map(f=>[s,f])));
+  for(const [s,f] of order){
+   if(clues[s].length<2)continue;
+   const i=clues[s].indexOf(f);clues[s].splice(i,1);
+   const {sols}=solve(pz,clues,2);
+   if(sols.length!==1)clues[s].splice(i,0,f);
+  }
+  // also try weakening: replace a strong clue by weaker one where possible (hard only)
+  pz.clues=clues;
+  pz.texts=clues.map((fs,s)=>fs.map(f=>factText(f,pz)));
+  pz.murderer=solution.findIndex((c,i)=>i!==V&&roomOf[c]===roomOf[solution[V]]);
+  pz.attempts=attempt;
+  return pz;
+ }
+ return null;
+}
+return {build,solve,THEMES,rng,factText,unary,UNARY};
+})();
+if(typeof module!=='undefined')module.exports=GEN;
+
+{
+const $=id=>document.getElementById(id);
+const S=100,L=46;
+const TOK=['#c2410c','#1d6fb8','#2f8f4e','#8a3ab9','#b8860b','#0e8a8a','#c0396b','#55606e','#7a5230'];
+const VCOL='#111';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- furniture glyphs, drawn in a 100x100 cell ----
+const G={
+ rug:'<rect x="9" y="14" width="82" height="72" rx="6" fill="#b3473d"/><rect x="17" y="22" width="66" height="56" rx="3" fill="none" stroke="#f1d38a" stroke-width="4"/><path d="M50 32 L66 50 L50 68 L34 50Z" fill="#f1d38a"/><path d="M9 20v60M91 20v60" stroke="#e9d6b0" stroke-width="3" stroke-dasharray="3 4"/>',
+ chair:'<rect x="28" y="16" width="44" height="16" rx="5" fill="#7b4a2a"/><rect x="26" y="34" width="48" height="40" rx="7" fill="#a5683c"/><rect x="30" y="74" width="7" height="12" fill="#5a341c"/><rect x="63" y="74" width="7" height="12" fill="#5a341c"/>',
+ sofa:'<rect x="8" y="24" width="84" height="26" rx="10" fill="#3f6f8f"/><rect x="8" y="44" width="84" height="32" rx="8" fill="#5a90b3"/><rect x="4" y="34" width="16" height="44" rx="7" fill="#3f6f8f"/><rect x="80" y="34" width="16" height="44" rx="7" fill="#3f6f8f"/><path d="M50 46v28" stroke="#3f6f8f" stroke-width="3"/>',
+ bed:'<rect x="14" y="6" width="72" height="88" rx="6" fill="#6d4a32"/><rect x="18" y="12" width="64" height="78" rx="4" fill="#f4f1ea"/><rect x="24" y="16" width="52" height="16" rx="7" fill="#fff" stroke="#d9d2c4" stroke-width="2"/><rect x="18" y="40" width="64" height="50" rx="3" fill="#6b8fc7"/><path d="M18 46h64" stroke="#4c6fa8" stroke-width="3"/>',
+ log:'<rect x="10" y="36" width="80" height="30" rx="15" fill="#8a5a33"/><ellipse cx="82" cy="51" rx="9" ry="15" fill="#d7a96b"/><ellipse cx="82" cy="51" rx="4" ry="7" fill="none" stroke="#8a5a33" stroke-width="2"/><path d="M22 44h40M26 58h34" stroke="#6b4325" stroke-width="3"/>',
+ tent:'<path d="M50 12 L90 84 H10Z" fill="#e0862b"/><path d="M50 12 L64 84 H36Z" fill="#a85a14"/><path d="M50 12 V84" stroke="#6b3a0c" stroke-width="2"/>',
+ table:'<rect x="12" y="14" width="76" height="72" rx="5" fill="#8b5a2b"/><rect x="18" y="20" width="64" height="60" rx="3" fill="#a8743f"/><circle cx="50" cy="50" r="10" fill="#e8e1d2"/><path d="M42 50h16" stroke="#8b5a2b" stroke-width="2"/>',
+ plant:'<circle cx="38" cy="36" r="18" fill="#3f8f4a"/><circle cx="62" cy="34" r="17" fill="#2f7a3a"/><circle cx="50" cy="22" r="15" fill="#56a85f"/><circle cx="50" cy="44" r="16" fill="#4a9a54"/><path d="M34 60 H66 L61 88 H39Z" fill="#c0643a"/><rect x="31" y="56" width="38" height="8" rx="3" fill="#9e4c28"/>',
+ shelf:'<rect x="10" y="8" width="80" height="84" rx="3" fill="#6b4226"/><rect x="15" y="13" width="70" height="34" fill="#3b2414"/><rect x="15" y="53" width="70" height="34" fill="#3b2414"/><g><rect x="18" y="17" width="9" height="30" fill="#c94f3d"/><rect x="28" y="21" width="8" height="26" fill="#e3b448"/><rect x="37" y="15" width="10" height="32" fill="#3e7cb1"/><rect x="48" y="19" width="7" height="28" fill="#5f9e57"/><rect x="58" y="17" width="12" height="30" fill="#8d5aa6"/><rect x="18" y="57" width="11" height="30" fill="#3e7cb1"/><rect x="31" y="61" width="8" height="26" fill="#c94f3d"/><rect x="41" y="55" width="9" height="32" fill="#e3b448"/><rect x="60" y="59" width="10" height="28" fill="#5f9e57"/></g>',
+ piano:'<rect x="8" y="16" width="84" height="68" rx="6" fill="#1b1b1f"/><rect x="14" y="52" width="72" height="26" fill="#f7f5ef"/><g stroke="#1b1b1f" stroke-width="2"><path d="M23 52v26M32 52v26M41 52v26M50 52v26M59 52v26M68 52v26M77 52v26"/></g><g fill="#1b1b1f"><rect x="20" y="52" width="6" height="15"/><rect x="29" y="52" width="6" height="15"/><rect x="47" y="52" width="6" height="15"/><rect x="56" y="52" width="6" height="15"/><rect x="65" y="52" width="6" height="15"/></g>',
+ tub:'<rect x="16" y="6" width="68" height="88" rx="30" fill="#f4f6f8" stroke="#a9b4bf" stroke-width="3"/><rect x="24" y="16" width="52" height="70" rx="24" fill="#8fd0ec"/><circle cx="50" cy="20" r="5" fill="#a9b4bf"/>',
+ crate:'<rect x="14" y="14" width="72" height="72" rx="3" fill="#c48a48"/><rect x="14" y="14" width="72" height="72" rx="3" fill="none" stroke="#8a5a26" stroke-width="6"/><path d="M17 17 L83 83 M83 17 L17 83" stroke="#8a5a26" stroke-width="6"/>',
+ tree:'<rect x="44" y="60" width="12" height="30" fill="#6b4325"/><circle cx="50" cy="40" r="32" fill="#2e7d3a"/><circle cx="38" cy="32" r="13" fill="#3d9a4a"/><circle cx="62" cy="48" r="10" fill="#256b30"/>',
+ rock:'<path d="M14 72 L24 36 L48 20 L74 28 L88 60 L78 82 L30 86Z" fill="#8c8f95"/><path d="M24 36 L48 20 L56 44 L30 58Z" fill="#a9acb2"/><path d="M56 44 L88 60 L78 82Z" fill="#6f7277"/>',
+ stove:'<rect x="10" y="10" width="80" height="80" rx="6" fill="#3a3d42"/><rect x="10" y="10" width="80" height="12" rx="4" fill="#55595f"/><g fill="none" stroke="#c9ccd1" stroke-width="4"><circle cx="32" cy="42" r="11"/><circle cx="68" cy="42" r="11"/><circle cx="32" cy="72" r="11"/><circle cx="68" cy="72" r="11"/></g>',
+ counter:'<rect x="4" y="18" width="92" height="64" rx="4" fill="#8a6440"/><rect x="2" y="14" width="96" height="22" rx="4" fill="#d9dde2"/><path d="M8 48h84M8 64h84" stroke="#6e4e30" stroke-width="3"/><circle cx="50" cy="56" r="3" fill="#d9dde2"/>',
+ fireplace:'<rect x="8" y="12" width="84" height="80" fill="#a2482f"/><path d="M8 30h84M8 50h84M8 70h84M30 12v18M60 12v18M20 30v20M75 30v20" stroke="#7d3522" stroke-width="2.5"/><rect x="4" y="8" width="92" height="10" fill="#5c3b2a"/><path d="M26 92V58a24 24 0 0 1 48 0v34Z" fill="#1d1416"/><path d="M50 88c-14 0-16-12-8-22 2 6 5 6 6 2 2-8 8-12 8-18 8 10 12 20 8 30-2 5-8 8-14 8Z" fill="#ff8a1f"/><path d="M50 88c-6 0-7-6-3-10 1 3 3 3 4 0 3 3 6 10-1 10Z" fill="#ffd21f"/>',
+ statue:'<rect x="24" y="74" width="52" height="18" fill="#b9b4aa"/><rect x="32" y="66" width="36" height="10" fill="#d4cfc5"/><path d="M40 66 L42 36 H58 L60 66Z" fill="#e9e5dc"/><circle cx="50" cy="24" r="11" fill="#e9e5dc"/><path d="M42 40 L30 54 M58 40 L68 30" stroke="#e9e5dc" stroke-width="7" stroke-linecap="round"/>',
+ easel:'<path d="M50 14 L24 92 M50 14 L76 92 M50 14 V88" stroke="#7b4a2a" stroke-width="5" stroke-linecap="round"/><rect x="20" y="20" width="60" height="46" fill="#fbf8f0" stroke="#7b4a2a" stroke-width="4"/><circle cx="38" cy="40" r="8" fill="#e0862b"/><path d="M24 62 L44 46 L56 56 L66 48 L78 62Z" fill="#3e7cb1"/>',
+ pool:'<rect x="4" y="10" width="92" height="80" rx="8" fill="#5a3a22"/><rect x="12" y="18" width="76" height="64" rx="3" fill="#1f7a4d"/><g fill="#1d1416"><circle cx="14" cy="20" r="5"/><circle cx="86" cy="20" r="5"/><circle cx="14" cy="80" r="5"/><circle cx="86" cy="80" r="5"/></g><circle cx="40" cy="50" r="6" fill="#fff"/><circle cx="62" cy="44" r="6" fill="#d3202f"/><circle cx="66" cy="58" r="6" fill="#ffd21f"/>',
+ barrel:'<ellipse cx="50" cy="50" rx="34" ry="40" fill="#8a5a33"/><path d="M20 30h60M16 50h68M20 70h60" stroke="#4d4f54" stroke-width="5"/><path d="M38 12v76M62 12v76" stroke="#6b4325" stroke-width="2"/>',
+ water:'<rect x="0" y="0" width="100" height="100" fill="#4fa3d1"/><path d="M10 30q10-8 20 0t20 0t20 0t20 0M10 55q10-8 20 0t20 0t20 0t20 0M10 80q10-8 20 0t20 0t20 0t20 0" fill="none" stroke="#bfe4f5" stroke-width="4" stroke-linecap="round"/>',
+ treadmill:'<rect x="24" y="22" width="52" height="70" rx="8" fill="#2c2f34"/><rect x="32" y="34" width="36" height="54" rx="4" fill="#4b5058"/><path d="M36 44h28M36 56h28M36 68h28M36 80h28" stroke="#2c2f34" stroke-width="2"/><rect x="20" y="8" width="60" height="16" rx="5" fill="#55595f"/><rect x="38" y="11" width="24" height="9" rx="2" fill="#6ccf93"/>',
+ weights:'<rect x="10" y="20" width="80" height="8" fill="#55595f"/><rect x="10" y="60" width="80" height="8" fill="#55595f"/><rect x="12" y="20" width="6" height="70" fill="#3a3d42"/><rect x="82" y="20" width="6" height="70" fill="#3a3d42"/><g fill="#1d1416"><rect x="24" y="12" width="10" height="24" rx="2"/><rect x="66" y="12" width="10" height="24" rx="2"/><rect x="26" y="52" width="8" height="24" rx="2"/><rect x="44" y="54" width="7" height="20" rx="2"/><rect x="64" y="52" width="8" height="24" rx="2"/></g><path d="M34 24h32M34 64h30" stroke="#a9b4bf" stroke-width="4"/>',
+ bench:'<rect x="6" y="34" width="88" height="30" rx="8" fill="#a5683c"/><path d="M8 44h84M8 54h84" stroke="#7b4a2a" stroke-width="2"/><rect x="14" y="62" width="8" height="20" fill="#5a341c"/><rect x="78" y="62" width="8" height="20" fill="#5a341c"/>',
+ lounger:'<rect x="30" y="6" width="40" height="30" rx="8" fill="#e8eef3" stroke="#3e7cb1" stroke-width="4"/><rect x="30" y="32" width="40" height="60" rx="6" fill="#f4f6f8" stroke="#3e7cb1" stroke-width="4"/><path d="M34 50h32M34 66h32M34 80h32" stroke="#3e7cb1" stroke-width="3"/>',
+ washer:'<rect x="14" y="10" width="72" height="80" rx="6" fill="#f2f4f6" stroke="#a9b4bf" stroke-width="3"/><rect x="14" y="10" width="72" height="16" rx="6" fill="#d9dde2"/><circle cx="74" cy="18" r="4" fill="#3e7cb1"/><circle cx="50" cy="58" r="22" fill="#55595f"/><circle cx="50" cy="58" r="15" fill="#8fd0ec"/>',
+ server:'<rect x="20" y="6" width="60" height="88" rx="4" fill="#1d2025"/><g fill="#33373e"><rect x="26" y="12" width="48" height="14"/><rect x="26" y="30" width="48" height="14"/><rect x="26" y="48" width="48" height="14"/><rect x="26" y="66" width="48" height="14"/></g><g fill="#6ccf93"><circle cx="32" cy="19" r="2.5"/><circle cx="32" cy="37" r="2.5"/><circle cx="32" cy="55" r="2.5"/></g><g fill="#ffd21f"><circle cx="40" cy="19" r="2.5"/><circle cx="32" cy="73" r="2.5"/></g>',
+ copier:'<rect x="10" y="26" width="80" height="62" rx="5" fill="#d9dde2" stroke="#8a929b" stroke-width="3"/><rect x="18" y="12" width="64" height="18" rx="3" fill="#55595f"/><rect x="22" y="44" width="56" height="10" rx="2" fill="#fff" stroke="#8a929b" stroke-width="2"/><rect x="66" y="66" width="14" height="8" rx="2" fill="#6ccf93"/>',
+ fire:'<g fill="#8c8f95"><circle cx="50" cy="14" r="8"/><circle cx="80" cy="28" r="8"/><circle cx="88" cy="58" r="8"/><circle cx="72" cy="84" r="8"/><circle cx="40" cy="88" r="8"/><circle cx="16" cy="68" r="8"/><circle cx="14" cy="36" r="8"/></g><path d="M34 70 L66 56M34 56 L66 70" stroke="#6b4325" stroke-width="7"/><path d="M50 72c-16 0-18-14-10-24 2 7 6 7 6 2 2-8 8-14 8-20 10 12 14 24 8 34-2 5-7 8-12 8Z" fill="#ff8a1f"/><path d="M50 72c-7 0-8-7-4-12 1 3 3 3 4 0 4 4 7 12 0 12Z" fill="#ffd21f"/>',
+ canoe:'<path d="M50 4 C76 26 76 74 50 96 C24 74 24 26 50 4Z" fill="#c0643a"/><path d="M50 14 C68 32 68 68 50 86 C32 68 32 32 50 14Z" fill="#e0a26b"/><path d="M36 38h28M34 62h32" stroke="#8a4a25" stroke-width="5"/>',
+ wardrobe:'<rect x="16" y="6" width="68" height="88" rx="3" fill="#7b4a2a"/><rect x="21" y="11" width="27" height="78" fill="#94603a"/><rect x="52" y="11" width="27" height="78" fill="#94603a"/><circle cx="45" cy="50" r="3" fill="#e3b448"/><circle cx="55" cy="50" r="3" fill="#e3b448"/>',
+};
+const gly=(k)=>G[k]||'';
+const keyIcon=k=>'<svg viewBox="0 0 100 100" aria-hidden="true">'+gly(k)+'</svg>';
+
+// ===== game state, storage, case codes =====
+const KEY='alibi-grid-v1';
+const DIFFS=['easy','medium','hard','expert'];
+const DN={easy:'Easy',medium:'Medium',hard:'Hard',expert:'Expert'},SZ={easy:'6×6',medium:'7×7',hard:'8×8',expert:'9×9'};
+const DL={easy:'E',medium:'M',hard:'H',expert:'X'},LD={E:'easy',M:'medium',H:'hard',X:'expert'};
+const codeOf=(seed,diff)=>DL[diff]+'-'+seed;
+const caseHash=(seed,diff)=>'#case-'+seed+'-'+diff;
+function parseCode(s){
+ s=String(s||'').trim();
+ let m=/case-(\d{1,6})-(easy|medium|hard|expert)/i.exec(s);
+ if(m&&+m[1]>0)return{seed:+m[1],diff:m[2].toLowerCase()};
+ m=/^([EMHX])\s*[-#:\s]?\s*(\d{1,6})$/i.exec(s);
+ if(m&&+m[2]>0)return{seed:+m[2],diff:LD[m[1].toUpperCase()]};
+ return null;
+}
+const blankDiff=()=>({solved:0,time:0,best:null,slow:null});
+const blankStats=()=>({started:0,solved:0,gaveUp:0,hints:0,time:0,placed:0,marks:0,streak:0,bestStreak:0,
+ day:{last:'',run:0,best:0},byDiff:{easy:blankDiff(),medium:blankDiff(),hard:blankDiff(),expert:blankDiff()},
+ fastest:null,slowest:null,themes:{},killers:{},rooms:{},hist:[],badges:{},first:''});
+let store={cur:null,st:blankStats()};
+try{const s=JSON.parse(localStorage.getItem(KEY));
+ if(s&&typeof s==='object'){store.cur=s.cur||null;
+  if(s.st&&typeof s.st==='object'){store.st=Object.assign(blankStats(),s.st);store.st.byDiff=Object.assign(blankStats().byDiff,s.st.byDiff||{})}
+  else{store.st.solved=s.solved|0;store.st.streak=s.streak|0;store.st.bestStreak=s.streak|0}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmt=s=>s>=3600?Math.floor(s/3600)+':'+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const fmtLong=s=>s>=3600?Math.floor(s/3600)+' h '+(Math.floor(s/60)%60)+' min':s>=60?Math.floor(s/60)+' min':s+' s';
+
+let pz,place,marks,sel=-1,markMode=false,shade=true,showOpts=false,kb=false,fc=0,hist=[],hints=0,elapsed=0,done=false,wasFull=false,started=false;
+const mq=matchMedia('(min-width:900px)');
+const A={};
+
+function newSeed(){return 1+Math.floor(Math.random()*999999)}
+function rec(ok){return{code:codeOf(pz.seed,pz.diff),seed:pz.seed,diff:pz.diff,theme:pz.theme,place:pz.place,secs:elapsed,hints,ok,killer:pz.people[pz.murderer].name,date:Date.now()}}
+function pushHist(r){const h=store.st.hist;h.unshift(r);if(h.length>30)h.length=30}
+function markStart(){if(started)return;started=true;store.st.started++;if(!store.st.first)store.st.first=ymd(new Date())}
+
+function load(seed,diff,saved){
+ if(pz&&!done&&started&&(pz.seed!==seed||pz.diff!==diff)){store.st.gaveUp++;pushHist(rec(false))}
+ pz=GEN.build(seed,diff)||GEN.build(seed+1,diff);
+ const M=pz.people.length;
+ place=new Array(M).fill(-1);marks=new Set();hist=[];hints=0;elapsed=0;done=false;sel=0;wasFull=false;started=false;
+ if(saved&&saved.seed===seed&&saved.diff===diff){
+  if(Array.isArray(saved.place)&&saved.place.length===M)place=saved.place.slice();
+  if(Array.isArray(saved.marks))marks=new Set(saved.marks);
+  hints=saved.hints|0;elapsed=saved.elapsed|0;done=!!saved.done;started=!!saved.started;
+  sel=done?-1:place.findIndex(c=>c<0);
+ }
+ document.querySelectorAll('[data-act=diff]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===diff));
+ renderFile();render();persist();
+ $('sTime').textContent=fmt(elapsed);
+}
+function persist(){store.cur={seed:pz.seed,diff:pz.diff,place,marks:[...marks],hints,elapsed,done,started,meta:{place:pz.place,theme:pz.theme,n:pz.people.length}};save()}
+
+// ---- case file ----
+function renderFile(){
+ const P=pz.people,V=P.length-1;
+ $('place').textContent=pz.place;
+ $('vrule').innerHTML='<b>'+esc(P[V].name)+'</b> was found dead. They were alone in a room with exactly one other person: the murderer.';
+ $('sus').innerHTML=P.map((p,i)=>'<li data-p="'+i+'" tabindex="0"><span class="badge" style="background:'+(p.victim?VCOL:TOK[i])+'">'+p.letter+'</span><div><div class="nm">'+esc(p.name)+(p.victim?' · victim':'')+'</div><div class="clue">'+
+  (p.victim?'<span class="f" data-k="v">Alone with the murderer.</span>':pz.texts[i].map((t,j)=>'<span class="f" data-k="'+i+'-'+j+'">'+esc((j?'':p.name+' ')+t)+(j<pz.texts[i].length-1?',':'.')+'</span>').join(' and '))+
+  '</div></div></li>').join('');
+ const used=new Set(pz.obj.filter(Boolean));
+ const seats=pz.seatKeys.filter(k=>used.has(k)),blocks=pz.blockKeys.filter(k=>used.has(k));
+ const chip=k=>'<span>'+keyIcon(pz.glyph[k])+esc(k)+'</span>';
+ $('key').innerHTML='<b>Can be occupied</b>'+seats.map(chip).join('')+'<span>empty floor</span>'+'<b>Blocked</b>'+blocks.map(chip).join('');
+}
+
+// ---- clue status on the player's partial board ----
+function status(){
+ const P=pz.people,V=P.length-1,N=pz.N,R=c=>pz.roomOf[c];
+ const all=place.every(c=>c>=0);
+ const res={};
+ pz.clues.forEach((fs,p)=>fs.forEach((f,j)=>{
+  let st='';
+  if(GEN.UNARY.has(f.t)){if(place[p]>=0)st=GEN.unary(f,place[p],pz)?'good':'bad'}
+  else if(f.t==='alone'){if(place[p]>=0){const n=place.filter(c=>c>=0&&R(c)===R(place[p])).length;st=n>1?'bad':all?'good':''}}
+  else if(place[f.p]>=0&&place[f.q]>=0){const a=place[f.p],b=place[f.q];
+   st=f.t==='same'?(R(a)===R(b)?'good':'bad'):f.t==='dy'?(((a/N)|0)-((b/N)|0)===f.k?'good':'bad'):(a%N-b%N===f.k?'good':'bad')}
+  res[p+'-'+j]=st;
+ }));
+ if(place[V]>=0){const n=place.filter(c=>c>=0&&R(c)===R(place[V])).length;res.v=n>2?'bad':all?(n===2?'good':'bad'):''}
+ else res.v='';
+ return res;
+}
+
+// ---- board ----
+function render(){
+ const N=pz.N,W=L+N*S+8,sv=$('board'),P=pz.people,V=P.length-1;
+ sv.setAttribute('viewBox','0 0 '+W+' '+W);
+ const ppu=(Math.min(sv.clientWidth,sv.clientHeight)||360)/W;
+ const rowT=new Set(),colT=new Set();
+ place.forEach(c=>{if(c>=0){rowT.add((c/N)|0);colT.add(c%N)}});
+ const at={};place.forEach((c,i)=>{if(c>=0)at[c]=i});
+ let h='<g transform="translate('+L+','+L+')">';
+ for(let c=0;c<N*N;c++){const x=c%N*S,y=((c/N)|0)*S;
+  h+='<rect class="cell" data-c="'+c+'" x="'+x+'" y="'+y+'" width="'+S+'" height="'+S+'" fill="var(--f'+(pz.roomOf[c]%9)+')"/>';}
+ // glyphs (rugs first)
+ for(let c=0;c<N*N;c++){const o=pz.obj[c];if(!o)continue;const x=c%N*S,y=((c/N)|0)*S;
+  h+='<g transform="translate('+x+','+y+')" pointer-events="none"><title>'+esc(pz.label[o])+'</title>'+gly(pz.glyph[o])+'</g>'}
+ if(shade)for(let c=0;c<N*N;c++){const yy=(c/N)|0,xx=c%N;if(at[c]===undefined&&(rowT.has(yy)||colT.has(xx)))
+  h+='<rect x="'+xx*S+'" y="'+yy*S+'" width="'+S+'" height="'+S+'" fill="#000" opacity=".22" pointer-events="none"/>'}
+ // candidate dots
+ if(showOpts&&sel>=0&&place[sel]<0&&!done){const rowO=new Set(),colO=new Set();place.forEach((c,i)=>{if(c>=0&&i!==sel){rowO.add((c/N)|0);colO.add(c%N)}});
+  (pz.clues[sel]||[]).length;pz.free.forEach(c=>{if(at[c]!==undefined||rowO.has((c/N)|0)||colO.has(c%N)||marks.has(c))return;
+   if(!(pz.clues[sel]||[]).every(f=>!GEN.UNARY.has(f.t)||GEN.unary(f,c,pz)))return;
+   h+='<circle cx="'+(c%N*S+50)+'" cy="'+(((c/N)|0)*S+54)+'" r="9" fill="var(--ink)" opacity=".4" pointer-events="none"/>'})}
+ // grid
+ let gp='';for(let i=1;i<N;i++){gp+='M'+i*S+' 0V'+N*S+'M0 '+i*S+'H'+N*S}
+ h+='<path d="'+gp+'" stroke="#000" stroke-opacity=".14" stroke-width="1.5" pointer-events="none"/>';
+ // walls
+ let wp='';
+ for(let c=0;c<N*N;c++){const x=c%N,y=(c/N)|0;
+  if(x<N-1&&pz.roomOf[c]!==pz.roomOf[c+1])wp+='M'+(x+1)*S+' '+y*S+'V'+(y+1)*S;
+  if(y<N-1&&pz.roomOf[c]!==pz.roomOf[c+N])wp+='M'+x*S+' '+(y+1)*S+'H'+(x+1)*S;}
+ h+='<path d="'+wp+'" stroke="var(--wall)" stroke-width="7" stroke-linecap="square" pointer-events="none"/>';
+ h+='<rect x="0" y="0" width="'+N*S+'" height="'+N*S+'" fill="none" stroke="var(--wall)" stroke-width="10" pointer-events="none"/>';
+ // room names: label the widest horizontal stretch of each room, sized to stay readable
+ const minFs=Math.max(12,9/ppu),maxFs=Math.max(minFs,Math.min(22,11.5/ppu)),best=[];
+ for(let y=0;y<N;y++){let x=0;while(x<N){const r=pz.roomOf[y*N+x];let e=x;while(e<N&&pz.roomOf[y*N+e]===r)e++;
+  if(!best[r]||e-x>best[r].len)best[r]={len:e-x,x,y};x=e}}
+ for(let r=0;r<pz.rooms;r++){const bst=best[r];if(!bst)continue;let nm=pz.roomNames[r];const avail=bst.len*S-14,cw=.58;
+  let fs=Math.min(maxFs,avail/(nm.length*cw));
+  if(fs<minFs){fs=minFs;const ch=Math.max(3,Math.floor(avail/(fs*cw)));if(nm.length>ch)nm=nm.slice(0,ch-1)+'…'}
+  const x=bst.x*S,y=bst.y*S,ph=fs*1.45,pw=Math.min(bst.len*S-8,nm.length*fs*cw+12);
+  h+='<g pointer-events="none"><rect x="'+(x+4)+'" y="'+(y+4)+'" width="'+pw+'" height="'+ph+'" rx="4" fill="var(--wall)" opacity=".9"/><text x="'+(x+10)+'" y="'+(y+4+ph*.72)+'" font-size="'+fs+'" font-weight="600" font-family="Work Sans,sans-serif" fill="#fff">'+esc(nm)+'</text></g>'}
+ // marks
+ marks.forEach(c=>{if(at[c]!==undefined)return;const x=c%N*S,y=((c/N)|0)*S;
+  h+='<path d="M'+(x+30)+' '+(y+30)+'l40 40m0 -40l-40 40" stroke="var(--bad)" stroke-width="8" stroke-linecap="round" opacity=".85" pointer-events="none"/>'});
+ // tokens
+ const clash=new Set();place.forEach((c,i)=>place.forEach((d,j)=>{if(i<j&&c>=0&&d>=0&&(c%N===d%N||((c/N)|0)===((d/N)|0))){clash.add(i);clash.add(j)}}));
+ place.forEach((c,i)=>{if(c<0)return;const x=c%N*S+50,y=((c/N)|0)*S+52;
+  h+='<g class="tok" pointer-events="none"><circle cx="'+x+'" cy="'+(y+3)+'" r="30" fill="#000" opacity=".25"/><circle cx="'+x+'" cy="'+y+'" r="29" fill="'+(P[i].victim?VCOL:TOK[i])+'" stroke="'+(clash.has(i)||(done&&i===pz.murderer)?'var(--bad)':(i===sel?'var(--tape)':'#fff'))+'" stroke-width="'+(clash.has(i)||i===sel||(done&&i===pz.murderer)?7:4)+'"/><text x="'+x+'" y="'+(y+11)+'" text-anchor="middle" font-size="32" font-family="Alfa Slab One,serif" fill="#fff">'+P[i].letter+'</text></g>'});
+ if(kb){const x=fc%N*S,y=((fc/N)|0)*S;h+='<rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+(S-6)+'" height="'+(S-6)+'" fill="none" stroke="#000" stroke-width="9" pointer-events="none"/><rect x="'+(x+3)+'" y="'+(y+3)+'" width="'+(S-6)+'" height="'+(S-6)+'" fill="none" stroke="var(--tape)" stroke-width="5" pointer-events="none"/>'}
+ h+='</g>';
+ // axis labels
+ const lf=Math.max(18,Math.min(26,12/ppu));
+ for(let i=0;i<N;i++){
+  h+='<text x="'+(L+i*S+50)+'" y="'+(L-12)+'" text-anchor="middle" font-size="'+lf+'" font-weight="600" fill="var(--soft)" font-family="Work Sans,sans-serif">C'+(i+1)+'</text>';
+  h+='<text x="'+(L-8)+'" y="'+(L+i*S+50+lf*.35)+'" text-anchor="end" font-size="'+lf+'" font-weight="600" fill="var(--soft)" font-family="Work Sans,sans-serif">R'+(i+1)+'</text>';}
+ sv.innerHTML=h;
+ $('tray').innerHTML=P.map((p,i)=>'<button data-p="'+i+'" class="'+(place[i]>=0?'placed ':'')+(i===sel?'sel':'')+'" style="background:'+(p.victim?VCOL:TOK[i])+'" aria-label="'+esc(p.name)+(place[i]>=0?' (placed)':'')+'" aria-pressed="'+(i===sel)+'">'+p.letter+'</button>').join('');
+ $('cur').innerHTML=sel<0?'Pick a suspect above, then a square.':'<b>'+esc(P[sel].name)+'</b> '+(P[sel].victim?'must end up alone with exactly one other person.':esc(pz.texts[sel].join(', and ')+'.'));
+ const st=status();
+ document.querySelectorAll('#sus li').forEach(li=>{const i=+li.dataset.p;li.classList.toggle('sel',i===sel);li.classList.toggle('placed',place[i]>=0)});
+ document.querySelectorAll('#sus .f').forEach(s=>{s.className='f '+(st[s.dataset.k]||'')});
+ const left=place.filter(c=>c<0).length;
+ $('caseno').textContent=codeOf(pz.seed,pz.diff)+' · '+(done?'solved':left+' to place');
+ const full=left===0;
+ if(full&&!done&&!wasFull&&!place.every((c,i)=>c===pz.solution[i]))say('Every square is filled, but something doesn’t add up. Look for struck-through clues or red rings.',5200);
+ wasFull=full;
+ document.querySelectorAll('[data-act=mark]').forEach(b=>b.setAttribute('aria-pressed',markMode));
+ document.querySelectorAll('[data-act=shade]').forEach(b=>b.setAttribute('aria-pressed',shade));
+ document.querySelectorAll('[data-act=opts]').forEach(b=>b.setAttribute('aria-pressed',showOpts));
+ $('sHints').textContent=hints;
+}
+
+// ===== playing a case: input, hints, solving =====
+function snap(){hist.push({place:place.slice(),marks:[...marks]});if(hist.length>300)hist.shift()}
+function cellAt(ev){const t=ev.target.closest&&ev.target.closest('.cell');return t?+t.dataset.c:-1}
+function toggleMark(c){snap();markStart();if(marks.has(c))marks.delete(c);else{marks.add(c);store.st.marks++}}
+function act(c,forceMark){
+ if(c<0||done)return;
+ if(pz.blockKeys.includes(pz.obj[c]))return;
+ const who=place.indexOf(c);
+ if(forceMark||markMode){if(who>=0)return;toggleMark(c)}
+ else if(who>=0&&(sel<0||who===sel)){snap();place[who]=-1;sel=who}
+ else if(sel>=0){snap();markStart();if(who>=0)place[who]=-1;place[sel]=c;marks.delete(c);store.st.placed++;
+  const nxt=place.findIndex((d,i)=>d<0&&i!==sel);sel=nxt}
+ else toggleMark(c);
+ render();persist();checkWin();
+}
+
+function checkWin(){
+ if(done||!place.every((c,i)=>c===pz.solution[i]))return;
+ done=true;sel=-1;
+ const s=store.st,d=s.byDiff[pz.diff],r=rec(true);
+ s.solved++;d.solved++;d.time+=elapsed;
+ if(d.best==null||elapsed<d.best)d.best=elapsed;
+ if(d.slow==null||elapsed>d.slow)d.slow=elapsed;
+ if(!s.fastest||elapsed<s.fastest.secs)s.fastest=r;
+ if(!s.slowest||elapsed>s.slowest.secs)s.slowest=r;
+ s.streak=hints?0:s.streak+1;s.bestStreak=Math.max(s.bestStreak,s.streak);
+ const now=new Date(),t=ymd(now),y=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1));
+ if(s.day.last!==t){s.day.run=s.day.last===y?s.day.run+1:1;s.day.last=t;s.day.best=Math.max(s.day.best,s.day.run)}
+ const killer=pz.people[pz.murderer].name,room=pz.roomNames[pz.roomOf[pz.solution[pz.murderer]]];
+ s.themes[pz.theme]=(s.themes[pz.theme]||0)+1;s.killers[killer]=(s.killers[killer]||0)+1;s.rooms[room]=(s.rooms[room]||0)+1;
+ pushHist(r);
+ const fresh=checkBadges(r);
+ persist();render();
+ const v=pz.people[pz.people.length-1];
+ $('rvT').textContent=killer+' did it.';
+ $('rvP').textContent=killer+' was alone with '+v.name+' in the '+room+'. Solved in '+fmt(elapsed)+(hints?' with '+hints+' hint'+(hints>1?'s':''):' without hints')+'.'+(d.best===elapsed&&d.solved>1?' A new '+DN[pz.diff]+' record!':'');
+ $('rvNew').hidden=!fresh.length;
+ $('rvNew').textContent=fresh.length?'New badge'+(fresh.length>1?'s':'')+': '+fresh.map(b=>b.name).join(', '):'';
+ $('reveal').classList.add('on');$('rvNext').focus();
+}
+
+// ---- board input ----
+let lpT=null,lp=false,ptr='mouse';
+$('board').addEventListener('pointerdown',e=>{ptr=e.pointerType;lp=false;const c=cellAt(e);clearTimeout(lpT);if(c<0||e.pointerType==='mouse')return;
+ lpT=setTimeout(()=>{lp=true;act(c,true);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}},450)});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('board').addEventListener(t,()=>clearTimeout(lpT)));
+$('board').addEventListener('click',e=>{if(lp){lp=false;return}act(cellAt(e),false)});
+$('board').addEventListener('contextmenu',e=>{e.preventDefault();if(ptr!=='mouse')return;act(cellAt(e),true)});
+$('sus').addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;sel=+li.dataset.p;if(!mq.matches)closeSheets();render()});
+$('sus').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
+$('tray').addEventListener('click',e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.p;render()}});
+$('board').addEventListener('focus',()=>{if($('board').matches(':focus-visible')){kb=true;render()}});
+$('board').addEventListener('blur',()=>{if(kb){kb=false;render()}});
+$('board').addEventListener('keydown',e=>{const N=pz.N;let x=fc%N,y=(fc/N)|0;const k=e.key;
+ if(k==='ArrowLeft')x=Math.max(0,x-1);else if(k==='ArrowRight')x=Math.min(N-1,x+1);else if(k==='ArrowUp')y=Math.max(0,y-1);else if(k==='ArrowDown')y=Math.min(N-1,y+1);
+ else if(k==='Enter'||k===' '){e.preventDefault();act(fc,false);return}else if(k==='x'||k==='X'){e.preventDefault();act(fc,true);return}else return;
+ e.preventDefault();fc=y*N+x;render()});
+
+// ---- game actions ----
+Object.assign(A,{
+ mark(){markMode=!markMode;render()},
+ undo(){const h=hist.pop();if(!h||done)return;place=h.place;marks=new Set(h.marks);render();persist()},
+ clear(){if(done)return;snap();place=place.map(()=>-1);marks.clear();sel=0;closeSheets();render();persist()},
+ shade(){shade=!shade;render()},
+ opts(){showOpts=!showOpts;render()},
+ 'opts-sheet'(){openSheet('menu')},
+ clues(){openSheet('file')},
+ hint(){if(done)return;const P=pz.people;markStart();
+  const wrong=place.findIndex((c,i)=>c>=0&&c!==pz.solution[i]);snap();hints++;store.st.hints++;
+  const fresh=checkBadges(null);
+  if(wrong>=0){place[wrong]=-1;sel=wrong;render();say('Hint: '+P[wrong].name+' was in the wrong place, so they’re back in your hand.');persist();return}
+  const cand=place.map((c,i)=>c<0?i:-1).filter(i=>i>=0&&i<P.length-1);const i=cand.length?cand[Math.floor(Math.random()*cand.length)]:P.length-1;
+  const c=pz.solution[i];place[i]=c;marks.delete(c);sel=place.findIndex(d=>d<0);
+  render();say('Hint: '+P[i].name+' belongs in R'+(((c/pz.N)|0)+1)+' C'+(c%pz.N+1)+'.'+(fresh.length?' New badge: '+fresh[0].name+'.':''));persist();checkWin()},
+ new(){startCase(newSeed(),pz.diff,false)},
+ diff(b){startCase(newSeed(),b.dataset.d,false)},
+ quit(){if(pz)persist();goHome()}
+});
+$('rvNext').onclick=()=>{$('reveal').classList.remove('on');startCase(newSeed(),pz.diff,false)};
+$('rvStay').onclick=()=>{$('reveal').classList.remove('on');render()};
+$('rvShare').onclick=()=>{$('reveal').classList.remove('on');openShare()};
+$('rvMenu').onclick=()=>{$('reveal').classList.remove('on');goHome()};
+
+setInterval(()=>{if(!pz||done||document.hidden||view!=='game')return;elapsed++;if(started)store.st.time++;$('sTime').textContent=fmt(elapsed);if(elapsed%5===0)persist()},1000);
+
+// ===== app shell: screens, menu, stats, sharing, install =====
+const VERSION='1.0';
+const ARTIFACT_URL='https://claude.ai/artifact/EDXh5duspzT9rohXJDUREh';
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let view='home',pushed=false;
+
+// ---- toast + sheets ----
+let toastT;function say(m,ms){const t=$('status');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||3200)}
+const SHEETS=['file','menu','share','code','confirm'];
+function openSheet(id){if(id==='file'&&mq.matches)return;closeSheets();$(id).classList.add('open');$('scrim').classList.add('on');
+ const f=(id==='code'&&$(id).querySelector('input'))||$(id).querySelector('.x');if(f)setTimeout(()=>f.focus(),60)}
+function closeSheets(){SHEETS.forEach(i=>$(i).classList.remove('open'));$('scrim').classList.remove('on')}
+function confirmBox(title,text,yes,fn){$('cfT').textContent=title;$('cfP').textContent=text;$('cfYes').textContent=yes;$('cfYes').onclick=()=>{closeSheets();fn()};openSheet('confirm')}
+
+// ---- navigation ----
+function show(v){
+ view=v;closeSheets();$('reveal').classList.remove('on');document.body.dataset.view=v;
+ document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+ if(v==='home')renderHome();else if(v==='stats')renderStats();else if(v==='game')requestAnimationFrame(()=>{if(pz)render()});
+ window.scrollTo(0,0);
+}
+function route(){
+ const m=/^#case-(\d{1,6})-(easy|medium|hard|expert)$/.exec(location.hash);
+ if(m){const seed=+m[1],diff=m[2];show('game');
+  if(!pz||pz.seed!==seed||pz.diff!==diff){const c=store.cur;load(seed,diff,c&&c.seed===seed&&c.diff===diff?c:null)}else render();return}
+ show(({'#stats':'stats','#rules':'rules','#credits':'credits'})[location.hash]||'home');
+}
+function startCase(seed,diff,push){
+ const h=caseHash(seed,diff);
+ if(location.hash===h){route();return}
+ if(push){pushed=true;location.hash=h}else{history.replaceState(null,'',h);route()}
+}
+function goHome(){if(pushed){pushed=false;history.back()}else{history.replaceState(null,'','#home');route()}}
+window.addEventListener('hashchange',route);
+
+// ---- ranks + badges ----
+const RANKS=[[0,'Rookie'],[1,'Constable'],[5,'Sergeant'],[15,'Inspector'],[30,'Chief Inspector'],[60,'Superintendent'],[100,'Commissioner'],[200,'Legend of the Yard']];
+function rankOf(n){let i=0;while(i+1<RANKS.length&&n>=RANKS[i+1][0])i++;return{i,name:RANKS[i][1],at:RANKS[i][0],next:RANKS[i+1]||null}}
+const BADGES=[
+ {id:'first',name:'First case closed',d:'Solve your first case.',g:'chair',c:'#c2410c',t:s=>s.solved>=1},
+ {id:'ten',name:'Regular',d:'Close 10 cases.',g:'shelf',c:'#1d6fb8',t:s=>s.solved>=10},
+ {id:'fifty',name:'Veteran',d:'Close 50 cases.',g:'statue',c:'#55606e',t:s=>s.solved>=50},
+ {id:'hundred',name:'Legend',d:'Close 100 cases.',g:'fireplace',c:'#8a3ab9',t:s=>s.solved>=100},
+ {id:'clean5',name:'Clean hands',d:'Solve 5 cases in a row without a hint.',g:'tub',c:'#0e8a8a',t:s=>s.bestStreak>=5},
+ {id:'clean20',name:'Untouchable',d:'Solve 20 cases in a row without a hint.',g:'pool',c:'#2f8f4e',t:s=>s.bestStreak>=20},
+ {id:'expert',name:'Expert witness',d:'Solve an Expert case.',g:'piano',c:'#1d1416',t:s=>s.byDiff.expert.solved>=1},
+ {id:'master',name:'Mastermind',d:'Solve an Expert case without a hint.',g:'easel',c:'#b8860b',t:(s,r)=>!!r&&r.diff==='expert'&&!r.hints},
+ {id:'quick',name:'Quick draw',d:'Solve an Easy case in under a minute.',g:'stove',c:'#c0396b',t:s=>s.byDiff.easy.best!=null&&s.byDiff.easy.best<60},
+ {id:'swift',name:'Swift justice',d:'Solve a Hard case in under 5 minutes.',g:'treadmill',c:'#c2410c',t:s=>s.byDiff.hard.best!=null&&s.byDiff.hard.best<300},
+ {id:'globe',name:'Globetrotter',d:'Solve a case in all four scenes.',g:'tent',c:'#2f8f4e',t:s=>Object.keys(s.themes).length>=4},
+ {id:'roster',name:'Full roster',d:'Solve at least one case at every difficulty.',g:'bed',c:'#1d6fb8',t:s=>DIFFS.every(d=>s.byDiff[d].solved>0)},
+ {id:'owl',name:'Night shift',d:'Close a case between midnight and 5 a.m.',g:'fire',c:'#30354c',t:(s,r)=>!!r&&new Date(r.date).getHours()<5},
+ {id:'beat',name:'On the beat',d:'Solve a case on 7 days in a row.',g:'log',c:'#7a5230',t:s=>s.day.best>=7},
+ {id:'long',name:'Long night',d:'Crack a case after more than 30 minutes on it.',g:'barrel',c:'#6f121a',t:(s,r)=>!!r&&r.secs>=1800},
+ {id:'friend',name:'Phone a friend',d:'Use 25 hints in total. No shame.',g:'copier',c:'#55606e',t:s=>s.hints>=25},
+];
+function medal(b){return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="'+b.c+'"/><circle cx="50" cy="50" r="40" fill="#fff"/><g transform="translate(22 22) scale(.56)">'+gly(b.g)+'</g></svg>'}
+function checkBadges(r){const s=store.st,fresh=[];BADGES.forEach(b=>{if(!s.badges[b.id]&&b.t(s,r)){s.badges[b.id]=Date.now();fresh.push(b)}});if(fresh.length)save();return fresh}
+
+// ---- home ----
+function renderHome(){
+ const s=store.st,c=store.cur,rk=rankOf(s.solved);
+ $('hRank').innerHTML='<b>'+esc(rk.name)+'</b> · '+s.solved+' case'+(s.solved===1?'':'s')+' closed';
+ const can=c&&c.meta&&!c.done&&Array.isArray(c.place);
+ $('hCont').hidden=!can;
+ if(can)$('hContSub').textContent=c.meta.place+' · '+DN[c.diff]+' · '+c.place.filter(x=>x>=0).length+' of '+c.meta.n+' placed · '+fmt(c.elapsed|0);
+ $('hDiffs').innerHTML=DIFFS.map(d=>{const b=s.byDiff[d].best;return '<button data-act="start" data-d="'+d+'"><b>'+DN[d]+'</b><small>'+SZ[d]+(b!=null?' · best '+fmt(b):' · not solved yet')+'</small></button>'}).join('');
+ $('hInstall').hidden=!deferredInstall;
+ $('iosHint').hidden=!(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!standalone&&!inFrame);
+}
+
+// ---- stats ----
+function top(obj){let k=null,v=0;for(const x in obj)if(obj[x]>v){k=x;v=obj[x]}return k?[k,v]:null}
+function recBtn(r,label){
+ if(!r)return '<div class="rec off"><b>'+label+'</b><small>Solve a case to set this.</small><em>–</em></div>';
+ return '<button class="rec" data-act="replay" data-seed="'+r.seed+'" data-diff="'+r.diff+'"><b>'+label+': '+esc(r.code)+'</b><small>'+esc(r.place)+' · '+DN[r.diff]+' · tap to replay</small><em>'+fmt(r.secs)+'</em></button>';
+}
+function renderStats(){
+ const s=store.st,rk=rankOf(s.solved),nx=rk.next;
+ const pct=nx?Math.round(100*(s.solved-rk.at)/(nx[0]-rk.at)):100;
+ const rate=s.started?Math.round(100*s.solved/s.started)+'%':'–';
+ const kpi=(v,l)=>'<div class="kpi"><b>'+v+'</b><span>'+l+'</span></div>';
+ const avg=d=>d.solved?fmt(Math.round(d.time/d.solved)):'–';
+ const culprit=top(s.killers),scene=top(s.themes),room=top(s.rooms);
+ const earned=BADGES.filter(b=>s.badges[b.id]).length;
+ let h='<div class="rankcard"><small>Your rank</small><h3>'+esc(rk.name)+'</h3><div class="bar" role="img" aria-label="'+pct+'% to next rank"><i style="width:'+pct+'%"></i></div><small>'+
+  (nx?(nx[0]-s.solved)+' more solved case'+(nx[0]-s.solved===1?'':'s')+' to '+esc(nx[1]):'Top rank reached. The Yard salutes you.')+'</small></div>';
+ h+='<div class="kpis">'+kpi(s.started,'cases played')+kpi(s.solved,'cases solved')+kpi(rate,'solve rate')+kpi(s.hints,'hints used')+
+  kpi(fmtLong(s.time),'time on cases')+kpi(s.streak+' <small style="font:500 14px Work Sans,sans-serif;color:var(--soft)">best '+s.bestStreak+'</small>','no-hint streak')+
+  kpi(s.day.run+' <small style="font:500 14px Work Sans,sans-serif;color:var(--soft)">best '+s.day.best+'</small>','day streak')+kpi(s.gaveUp,'cases left unsolved')+'</div>';
+ h+='<h2>Records</h2><div class="recs">'+recBtn(s.fastest,'Fastest')+recBtn(s.slowest,'Slowest')+'</div>';
+ h+='<h2>By difficulty</h2><table class="dt"><thead><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th><th>Slowest</th></tr></thead><tbody>'+
+  DIFFS.map(d=>{const x=s.byDiff[d];return '<tr><td>'+DN[d]+'</td><td>'+x.solved+'</td><td>'+(x.best!=null?fmt(x.best):'–')+'</td><td>'+avg(x)+'</td><td>'+(x.slow!=null?fmt(x.slow):'–')+'</td></tr>'}).join('')+'</tbody></table>';
+ h+='<h2>Case notes</h2><ul class="facts">'+
+  '<li><span>Most frequent culprit</span><b>'+(culprit?esc(culprit[0])+' ('+culprit[1]+'×)':'–')+'</b></li>'+
+  '<li><span>Favourite scene</span><b>'+(scene?esc(scene[0])+' ('+scene[1]+')':'–')+'</b></li>'+
+  '<li><span>Deadliest room</span><b>'+(room?'The '+esc(room[0])+' ('+room[1]+')':'–')+'</b></li>'+
+  '<li><span>Suspects placed</span><b>'+s.placed+'</b></li>'+
+  '<li><span>Squares crossed out</span><b>'+s.marks+'</b></li>'+
+  '<li><span>On the force since</span><b>'+(s.first||'–')+'</b></li></ul>';
+ h+='<h2>Badges <small style="font:500 15px Work Sans,sans-serif;color:var(--soft)">'+earned+' of '+BADGES.length+'</small></h2><div class="badges">'+
+  BADGES.map(b=>'<div class="bdg'+(s.badges[b.id]?'':' locked')+'">'+medal(b)+'<b>'+esc(b.name)+'</b><span>'+esc(b.d)+(s.badges[b.id]?' Earned '+ymd(new Date(s.badges[b.id]))+'.':'')+'</span></div>').join('')+'</div>';
+ h+='<h2>Recent cases</h2>'+(s.hist.length?'<div class="hist">'+s.hist.map(r=>'<button class="rec" data-act="replay" data-seed="'+r.seed+'" data-diff="'+r.diff+'"><b>'+esc(r.code)+' · '+esc(r.place)+'</b><small>'+(r.ok?'Solved':'Left unsolved')+' · '+DN[r.diff]+' · '+r.hints+' hint'+(r.hints===1?'':'s')+' · '+ymd(new Date(r.date))+'</small><em>'+fmt(r.secs)+'</em></button>').join('')+'</div>':'<p class="empty">Your solved and abandoned cases will show up here.</p>');
+ h+='<button class="danger" data-act="resetstats">Reset all stats</button>';
+ $('statsBody').innerHTML=h;
+}
+
+// ---- sharing + codes ----
+const linkFor=(seed,diff)=>(inFrame?ARTIFACT_URL:location.href.split('#')[0])+caseHash(seed,diff);
+function openShare(){if(!pz)return;$('shCode').textContent=codeOf(pz.seed,pz.diff);$('shNative').hidden=!navigator.share;openSheet('share')}
+function copy(text,ok){
+ const fallback=()=>{try{const t=document.createElement('textarea');t.value=text;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();const r=document.execCommand('copy');t.remove();if(r)return say(ok)}catch(e){}say('Couldn’t copy. Here it is: '+text,7000)};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(()=>say(ok)).catch(fallback);else fallback();
+}
+document.querySelectorAll('form[data-form=code]').forEach(f=>f.addEventListener('submit',e=>{
+ e.preventDefault();const v=f.elements.c.value,err=f.nextElementSibling,p=parseCode(v);
+ if(!p){err.textContent=v.trim()?'That doesn’t look like a case code. Try something like M-48213.':'Type or paste a case code first.';return}
+ err.textContent='';f.elements.c.value='';closeSheets();
+ if(view==='game')startCase(p.seed,p.diff,false);else startCase(p.seed,p.diff,true);
+ say('Opened case '+codeOf(p.seed,p.diff)+'.');
+}));
+
+Object.assign(A,{
+ share(){openShare()},
+ copycode(){copy(codeOf(pz.seed,pz.diff),'Case code copied.')},
+ copylink(){copy(linkFor(pz.seed,pz.diff),'Link copied. Anyone who opens it gets this exact case.')},
+ native(){const c=codeOf(pz.seed,pz.diff);navigator.share({title:'Alibi Grid case '+c,text:'Can you crack case '+c+' in Alibi Grid?',url:linkFor(pz.seed,pz.diff)}).catch(()=>{})},
+ code(){openSheet('code')},
+ go(b){pushed=true;location.hash='#'+b.dataset.v},
+ home(){goHome()},
+ start(b){startCase(newSeed(),b.dataset.d,true)},
+ continue(){const c=store.cur;if(c)startCase(c.seed,c.diff,true)},
+ replay(b){history.replaceState(null,'','#home');startCase(+b.dataset.seed,b.dataset.diff,true)},
+ resetstats(){confirmBox('Reset all stats?','Your rank, records, badges and case history will be wiped on this device. This can’t be undone.','Reset stats',()=>{store.st=blankStats();save();renderStats();say('Stats reset. Fresh start, detective.')})},
+ close(){closeSheets()},
+ install(){if(!deferredInstall)return;deferredInstall.prompt();deferredInstall.userChoice.finally(()=>{deferredInstall=null;renderHome()})}
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&A[b.dataset.act]){if(b.tagName==='A')e.preventDefault();A[b.dataset.act](b)}});
+
+// ---- keyboard ----
+document.addEventListener('keydown',e=>{
+ if(e.target.closest&&e.target.closest('input,textarea'))return;
+ if($('reveal').classList.contains('on')){if(e.key==='Escape')$('rvStay').click();return}
+ if(e.key==='Escape'&&$('scrim').classList.contains('on'))return closeSheets();
+ if(view!=='game'||!pz||e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toUpperCase();
+ if(k==='Z')return A.undo();
+ if(k==='M')return A.mark();
+ if(k==='O')return A.opts();
+ if(e.key==='Escape'){sel=-1;return render()}
+ const i=pz.people.findIndex(p=>p.letter===k);if(i>=0){sel=i;render()}
+});
+
+// ---- install as an app ----
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(view==='home')renderHome()});
+window.addEventListener('appinstalled',()=>{deferredInstall=null;if(view==='home')renderHome();say('Installed. Alibi Grid is on your home screen now.')});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!inFrame){
+ try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+
+// ---- start ----
+$('ver').textContent='Version '+VERSION+(standalone?' · installed app':'');
+let rq=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(()=>{if(pz&&view==='game')render()})});ro.observe($('board'));
+route();
+{const sp=$('splash');let gone=false;const hide=()=>{if(gone)return;gone=true;sp.classList.add('gone');sp.setAttribute('aria-hidden','true')};
+ sp.addEventListener('click',hide);sp.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '||e.key==='Escape')hide()});
+ setTimeout(hide,matchMedia('(prefers-reduced-motion:reduce)').matches?500:1700);}
+
+}
+</script>
+</body>
+</html>
